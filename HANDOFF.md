@@ -217,3 +217,12 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
   for newline, cc -O0 -I. combined_dbg.c -o eng_dbg, run absolute ROM/tape,
   cp log, rm bins/binaries same session. WR watch via patched session-home
   runtime.h.
+
+## REAL GAMEPLAY REACHED + actor mining + tweak proof (2026-11-30)
+
+- Cutscene flow (bank4 play_cutscene): entry_8000 clears the 0300h page; L8046 runs script 0 (opening). Start edge (83A9 edge detect, game bit 10h) exits via L813E end_cutscene (no 0303h set) to pad check: A+B+Select+Down+Left (game bits E6h) = sound test, else L80AE runs script 0Dh. Start during 0Dh exits to 0Ch which runs then returns to reset = GAME (E902, hp=10h lives=02 timer=96h).
+- So: Start#1 in script 0 -> 0Dh; Start#2 in 0Dh -> 0Ch -> gameplay. Single Start = 0Dh plays out = attract continues (all play1-8 tapes). 0300h stays 00 throughout (area number, not script id); watch 0304h/0Ah for script progress. C0E9/C124 menu is a dead end (no callers).
+- tapes/testgame.tape: Start at 200 + Start at 400 (game near w666) then Right/B/A play. 6000 walls traps=0. Evidence: scroll 51h advances, 0400h actors spawn (batter/knife/hound), Ryu jumps (y/vy/flags), takes hits (hp 10h down to 02h), DIES (lives 02->01->00, respawn hp=10h timer=96h).
+- Actor dispatch E243 (lda 0410h,x, table LC195, jmp indirect) mined 11 kind targets: C3BD C3E1 C402 C41B C431 C466 C487 C4BE C67F C6B3 D5B2. Method: tracer -e run with JMP-ind-only filtered binary (session copy, deleted after); full table dumped from ROM (kinds 00-49, 3 FFFF gaps; 35 kinds unmined until later stages). tentries/prg7.tentries (+redux twin) and vec-base 0000-7 line extended; rebuild ROM-PARITY-OK both; bank7 code 60.4 -> 63.2 pct.
+- Tweak end-to-end PROOF: same tape base-vs-redux, first RAM divergence at w966 (62h/68h/6Ah/6Bh, hp equal) = knockback E1A3 (01->00) on first batter contact; hp diverges by w1086 (base 0D vs redux 0E, bird B56B 03->01 in the mix). Deterministic binary plus identical tape, ROMs differ only in 4 tweak bytes, so any divergence is a tweak firing. 169 of 200 snap walls differ post-first-contact.
+- Debug bulk deleted same session (tracer 136K edge, 832K snaps, session binaries/scripts, work/banks-ng 34M->15M). work/traces (187M) and work/lift (33M) are other tracks (fq/jts/Nov-11) - left untouched.
