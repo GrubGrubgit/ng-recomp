@@ -47,6 +47,70 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
 - Longer/more-button tapes past title into gameplay; trap-driven iteration.
 - UNWIND:log available via gen_bank UNWIND:log (debug builds only; production eng_run is log-free).
 
+
+## Tweak flags DONE (2026-11-30)
+
+- 4 Redux points as runtime globals + CLI flags. tw_bird (prg0 $B56B data byte)
+  is patched into the loaded ROM image; tw_knock/tw_drift/tw_wrap replace the
+  lifted bank7 immediates at E1A2/EEF4/E3D7 via lift.py TWEAK_IMM (base values
+  0x01/0x00/0x10 asserted at lift time, so disasm drift fails fast).
+- tweaks_from_rom() (runtime.h) adopts the loaded ROM's 4 bytes, so one lift
+  runs both ROMs with zero flags. engine_main: --redux / --base presets,
+  --bird=N --knock=N --drift=N --wrap=N (strtoul base-0, decimal or 0x hex),
+  unknown flag exits 2, active values printed as `tweaks bird=.. knock=.. ...`.
+- Proven: auto-detect exact on both ROMs; cross flags exact; mixed
+  (--bird=2 --wrap=20) exact; new binary (base, no flags) BYTE-IDENTICAL
+  (cmp clean) to the pre-patch binary over the full start tape (1507 NMIs).
+- Start parity, dense, final binary: base 1507/1507 vram 0 ram<=162; redux
+  1507/1507 vram 0 ram<=162 (vs work/banks-ng/ng_tr_dense_{base,redux}.bin).
+- Tweak sites do NOT execute on boot/start/mash/mash2 (base vs redux engine
+  snaps byte-identical on all four tapes): enemy gameplay with hits not yet
+  reached. Verifying the 4 sites end-to-end needs a hit-taking gameplay tape.
+
+## Mash tape + vec mining DONE (2026-11-30)
+
+- tapes/ng_mash.tape (Start@200, Start@600, Right 1000-3000, A 2000-2060)
+  trapped at wall 605 in b3_vec_00F6 (site 8388). vecdbg (temp binary with
+  fprintf in the vec default, deleted after) showed _v=8500: a real $00F6
+  table slot, just unlifted. The D784 scare before it was a misread: (D7,84)
+  at fr 602 is vector 84D7 (already lifted); D784 (the bank7 mid-routine
+  address) is never a vector.
+- Mined, all ROM-PARITY-OK both variants: D784 (bank7: `entry_D784 := *+1`
+  alias into entry_D707's tail at the `bcs LD79B`) + the full $00F6 table
+  (16 more bank3 addrs) + $00F9 table slots (820A 8225 823A 81F0 8205; the
+  y>=16 "entries" are code bytes, excluded by inspection).
+- gen_bank.py now promotes `:= *+1` alias lines to real entries when the addr
+  is a VEC target for that bank (needed for D784; future mid-routine vectors
+  get it for free). VEC: bank-7 split line `00F6 7 D784` (cross-bank target
+  resolves via ADDRMAP/PROV). addrmap 769 -> 795, 0 diagnostics.
+- Mash parity, final binary, base, dense: 2347/2347 walls vram 0 ram<=175 vs
+  work/banks-ng/mash3220snap.bin (tracer stopped at its 20M-insn cap around
+  fr 2355; overlap compared). 3200 NMIs traps=0 both variants.
+- tapes/ng_mash2.tape (A/Start text-mashing + Right + A pulses): 3200 NMIs
+  traps=0 both variants, base==redux snaps (still no gameplay-with-hits).
+- Note: work/banks-ng/start1500snap.bin (prior session) does NOT match current
+  engine output (constant vram=36 diverges from wall 214; stale config). It is
+  superseded by ng_tr_dense_base.bin / ng_tr_dense_redux.bin. Left in place.
+
+## Frontier (next)
+
+- Input research to reach enemy gameplay (take hits: E1A2/B56B; drift func
+  EEF0; wrap-back E3D8 needs $6D>=0x13) for end-to-end tweak verification.
+  mash/mash2 reach menu/cinema states only (new sound slots fire, physics
+  doesn't). Trap-driven loop stands ready; vecdbg recipe: cp combined_run.c,
+  add fprintf in the trapping vec default, cc -O0 -I., run, delete after.
+- Banks 0-2 (0.0% code) mining on first touch; longer tapes past title.
+
+## Smoke (updated 2026-11-30)
+
+- cd ../ng-disasm && sh tools/rebuild.sh && SUFFIX=ng-redux ROM=../work/roms-new/ng-redux-v1.nes sh tools/rebuild.sh  # 9/9 + ROM-PARITY-OK both
+- cd ../ng-recomp/tools/lift && sh mkpilot.sh  # addrmap 795/795, build/eng/eng_run, 0 diagnostics
+- ./build/eng/eng_run ROM ../../tapes/ng_boot.tape 67 [--redux|--base|--bird=N|--knock=N|--drift=N|--wrap=N]  # prints tweaks line; 67 NMIs traps=0
+- ./build/eng/eng_run ROM ../../tapes/ng_start.tape 1507  # 1507 NMIs traps=0
+- dense: sed -e 's/nmi_seen % 30/nmi_seen % 1/' -e 's/eng_snap.bin/DENSE.bin/' build/eng/combined_run.c > build/eng/combined_dense_x.c && cc -O0 -I. build/eng/combined_dense_x.c -o build/eng/eng_dense_x
+- python3 ../engine/parity_check.py ENG_SNAP TRACER_SNAP --ram-max 300  # start/mash: vram 0 (rule: engine wall W <-> tracer frame W+1)
+- tracer: ../ng-disasm/tools/trace/ngtrace ROM EDGE FRAMES -w 00F6 00F7 -e [-r SNAP 1] TAPE  # NOTE: -w BEFORE -e; tape must be last (arg order is MAXM,-w,-e,-r,-s,TAPE)
+
 ## Smoke (repro)
 
 - cd ../ng-disasm && sh tools/rebuild.sh && SUFFIX=ng-redux ROM=../work/roms-new/ng-redux-v1.nes sh tools/rebuild.sh  # 9/9 PARITY-OK + ROM-PARITY-OK both

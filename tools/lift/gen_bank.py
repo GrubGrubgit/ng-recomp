@@ -51,10 +51,28 @@ def labaddr(nm):
 def islab(ln):
     return ln and ln[0] not in (' ', chr(9), ';', '.') and ':' in ln.strip()
 raw = open(s_path).read().splitlines()
+_vecline_tgts = set()
+for _vp in vec_paths:
+    for _vln in open(_vp):
+        _vp2 = _vln.split('#', 1)[0].split()
+        if len(_vp2) >= 3 and int(_vp2[1]) == banknum:
+            for _tt in _vp2[2:]:
+                _vecline_tgts.add(int(_tt, 16))
 groups = []
 cur = None
 for ln in raw:
     if ':=' in ln.split(';', 1)[0]:
+        _anm = ln.split(':=', 1)[0].strip()
+        try:
+            _aad = labaddr(_anm)
+        except AssertionError:
+            _aad = None
+        if _aad is not None and _aad in _vecline_tgts:
+            assert all(_g[1] != _aad for _g in groups), 'alias vec addr already grouped'
+            print('alias promoted: ' + _anm)
+            cur = [_anm, _aad, [_anm + ':']]
+            groups.append(cur)
+            continue
         print('alias skipped: ' + ln.strip()[:40])
         continue
     if islab(ln):

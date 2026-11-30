@@ -5,7 +5,7 @@
 #include <signal.h>
 #include <unistd.h>
 /* engine_main.c -- NG pilot engine driver (banks 3+4+5+6+7, base variant;
-   Redux (4-byte tune) runs on the same lift; tweak flags TBD).
+   Redux (4-byte tune) runs on the same lift; tweak flags: --redux/--base/--bird=N/--knock=N/--drift=N/--wrap=N).
    Appended INSIDE the combined TU (sees runtime.h globals). */
 static void b7_entry_FFDA(void);
 static void b7_entry_F91A(void);
@@ -97,6 +97,19 @@ int main(int argc, char **argv) {
     for (int i=0;i<8;i++) if(fread(prg[i],1,0x4000,rf)!=0x4000){printf("short rom\n");return 2;}
     fclose(rf);
     load_tape(tapep);
+    tweaks_from_rom();
+    for (int ai = 4; ai < argc; ai++) {
+        const char *a = argv[ai];
+        if (!strcmp(a, "--redux")) tweaks_apply_redux();
+        else if (!strcmp(a, "--base")) tweaks_apply_base();
+        else if (!strncmp(a, "--bird=", 7)) { tw_bird = (uint8_t)strtoul(a+7, 0, 0); }
+        else if (!strncmp(a, "--knock=", 8)) tw_knock = (uint8_t)strtoul(a+8, 0, 0);
+        else if (!strncmp(a, "--drift=", 8)) tw_drift = (uint8_t)strtoul(a+8, 0, 0);
+        else if (!strncmp(a, "--wrap=", 7)) tw_wrap = (uint8_t)strtoul(a+7, 0, 0);
+        else { printf("unknown flag %s\n", a); return 2; }
+    }
+    prg[0][0xB56B - 0x8000] = tw_bird;
+    printf("tweaks bird=%02X knock=%02X drift=%02X wrap=%02X\n", tw_bird, tw_knock, tw_drift, tw_wrap);
     A=0;X=0;Y=0;S=0xFD;P=0x24;cycles=0;wall_no=0;ppu_frame=1;
     swbank=prg[0]; synced_cyc=0; mcpu_clk=0; ppu_mclk=0; mmc_shift=0; mmc_count=0; mmc_ctrl=0x0C;
     reg2000=0; pad_pos1=8; pad_pos2=8; strobe=0;

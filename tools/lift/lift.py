@@ -371,6 +371,9 @@ KILGAP = set(['$02','$12','$22','$32','$42','$52','$62','$72','$92','$B2','$D2',
 DOPGAP = set(['$14','$34'])
 DOP2GAP = set(['$80','$82','$89','$C2','$E2'])
 TRAMPOLINE_TAILCALLS = set([(4, 0x8312), (5, 0x80A8), (6, 0x818E)])  # consuming trampolines: PLA/PLA eats return as data ptr + JMP-ind; every jsr to one is a noreturn tailcall
+# TWEAK-FLAGS: (bank, pc) of redux-tuned immediates -> (op, runtime global, base value).
+# E1A2/EEF4 are LDA #imm (operands E1A3/EEF5); E3D7 is LDX #imm (operand E3D8).
+TWEAK_IMM = {(7, 0xE1A2): ('lda', 'tw_knock', '0x01'), (7, 0xEEF4): ('lda', 'tw_drift', '0x00'), (7, 0xE3D7): ('ldx', 'tw_wrap', '0x10')}
 def _gapkind(vals):
     _v = [v.upper() for v in vals]
     if len(_v) == 1 and _v[0] in KILGAP: return 'kil'
@@ -653,7 +656,12 @@ for raw in lines:
     _cls = cyc_pre(op, arg)
     _body0 = len(out)
     if op == 'ldx' and arg.startswith('#'):
-        out.append('X = %s; setZN(X);' % imm_of(arg))
+        _tw = TWEAK_IMM.get((banknum, cur_addr if cur_addr is not None else -1))
+        if _tw is not None and _tw[0] == 'ldx':
+            assert imm_of(arg) == _tw[2], 'tweak base drift'
+            out.append('X = %s; setZN(X);' % _tw[1])
+        else:
+            out.append('X = %s; setZN(X);' % imm_of(arg))
     elif op == 'ldx':
         out.append('X = %s; setZN(X);' % rd_of(arg))
     elif op == 'ldy' and arg.startswith('#'):
@@ -661,7 +669,12 @@ for raw in lines:
     elif op == 'ldy':
         out.append('Y = %s; setZN(Y);' % rd_of(arg))
     elif op == 'lda' and arg.startswith('#'):
-        out.append('A = %s; setZN(A);' % imm_of(arg))
+        _tw = TWEAK_IMM.get((banknum, cur_addr if cur_addr is not None else -1))
+        if _tw is not None and _tw[0] == 'lda':
+            assert imm_of(arg) == _tw[2], 'tweak base drift'
+            out.append('A = %s; setZN(A);' % _tw[1])
+        else:
+            out.append('A = %s; setZN(A);' % imm_of(arg))
     elif op == 'lda':
         out.append('A = %s; setZN(A);' % rd_of(arg))
     elif op == 'inx':
