@@ -1,10 +1,12 @@
 #ifndef LIFT_RUNTIME_H
 #define LIFT_RUNTIME_H
-// Runtime shim for lifted Z2 code.
+// Runtime shim for lifted NG code (banks 3-7 pilot).
 // CPU state + memory map (RAM, SRAM battery, PRG images, pad MMIO with split ports).
-// G4: PPU model mirroring the tracer (vram, palette, addr latch, OAM,
-// scroll, reg2000, CHR bank regs). $2002 bit7 toggles on a read counter
-// (all in-ROM consumers discard the value except reset bpl-spins).
+// PPU model mirroring the tracer (vram, palette, addr latch, OAM, scroll,
+// reg2000/2001, CHR bank regs). Single cycle clock: vblank/NMI/sprite0/wall
+// all derive from cycles (no scan simulation, zero phase drift vs tracer).
+// $2002 bit7 = vblank level (no clear on read); bit6 = sprite0 hit timed
+// mid-frame when rendering is on (persists thru vblank, clears at wrap).
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -31,6 +33,7 @@ void (*nmi_log_fn)(const char *, uint64_t);
 int (*uw_local_fn)(const char *, const char *, const char *);
 #define CYCLES_PER_FRAME 29781
 #define VBLANK_START (29781 - 2273)
+#define SPRITE0_CYCLE 12000
 int mmc_shift = 0, mmc_count = 0;
 uint8_t mmc_ctrl = 0x0C;
 uint8_t vram[0x800];
@@ -53,7 +56,7 @@ static inline void setZN(uint8_t v) {
 }
 static uint64_t wall_no = 0;
 static uint64_t pad_wall = 0;
-static uint64_t vbl_ack_wall = (uint64_t)-1; static uint64_t ppu_mclk = 0; static uint64_t mcpu_clk = 108; static uint64_t synced_cyc = 9; static int ppu_scan = -1; static int ppu_dot = 340; static uint32_t ppu_frame = 1; static uint8_t vblank_on = 0; static uint8_t cpu_nmi = 0; static uint8_t cpu_nmi_prev = 0; static uint8_t need_nmi = 0; static uint8_t frame_pad = 0; static uint8_t presnap2_ram[2048]; static uint64_t presnap2_cyc; static uint8_t presnap2_S, presnap2_P, presnap2_A, presnap2_X, presnap2_Y; static uint16_t presnap2_pc; static uint64_t presnap2_wall = (uint64_t)-1; static int presnap2_scan, presnap2_dot; static uint8_t presnap2_vbl; static uint8_t polled_pad = 0; static uint64_t last_poll_cyc = 9; static uint64_t max_poll_gap = 0; static const char *max_gap_site = "none"; static uint64_t max_gap_wall = 0; static uint64_t max_gap_cyc = 0;
+static uint64_t vbl_ack_wall = (uint64_t)-1; static uint64_t ppu_mclk = 0; static uint64_t mcpu_clk = 108; static uint64_t synced_cyc = 9; static int ppu_scan = -1; static int ppu_dot = 340; static uint32_t ppu_frame = 1; static uint8_t vblank_on = 0; static uint8_t cpu_nmi = 0; static uint8_t cpu_nmi_prev = 0; static uint8_t need_nmi = 0; static uint8_t vbl_prev = 0; static uint8_t frame_pad = 0; static uint8_t presnap2_ram[2048]; static uint64_t presnap2_cyc; static uint8_t presnap2_S, presnap2_P, presnap2_A, presnap2_X, presnap2_Y; static uint16_t presnap2_pc; static uint64_t presnap2_wall = (uint64_t)-1; static int presnap2_scan, presnap2_dot; static uint8_t presnap2_vbl; static uint8_t polled_pad = 0; static uint64_t last_poll_cyc = 9; static uint64_t max_poll_gap = 0; static const char *max_gap_site = "none"; static uint64_t max_gap_wall = 0; static uint64_t max_gap_cyc = 0;
 static inline int in_vblank_raw(void) {
     return (cycles % CYCLES_PER_FRAME) >= (uint64_t)VBLANK_START;
 }
@@ -85,13 +88,18 @@ static inline void ppu_step(void) {
 }
 static inline void sync_dots(void) {
     if (cycles != synced_cyc) {
-        mcpu_clk += (cycles - synced_cyc) * 12ULL;
         synced_cyc = cycles;
-        uint64_t target = mcpu_clk - 1;
-        while (ppu_mclk + 4 <= target) { ppu_step(); ppu_mclk += 4; }
-        if (cpu_nmi && !cpu_nmi_prev) { need_nmi = 1; }
-        cpu_nmi_prev = cpu_nmi;
-    }
+        { uint64_t _fc = cycles % (uint64_t)CYCLES_PER_FRAME;
+          uint8_t _vb = (_fc >= (uint64_t)VBLANK_START);
+          if (_vb && !vbl_prev && (reg2000 & 0x80)) { need_nmi = 1; }
+          vbl_prev = _vb;
+          vblank_on = _vb;
+          { uint64_t _w = cycles / (uint64_t)CYCLES_PER_FRAME;
+            if (_w != wall_no) { wall_no = _w; pad_wall = wall_no - 1;
+              if (pad_sample_fn) polled_pad = pad_sample_fn(wall_no);
+              ppu_frame++;
+              { int _pi; presnap2_wall = wall_no; presnap2_cyc = cycles; for (_pi = 0; _pi < 2048; _pi++) presnap2_ram[_pi] = ram[_pi]; presnap2_S = S; presnap2_P = P; presnap2_A = A; presnap2_X = X; presnap2_Y = Y; presnap2_pc = nmi_pc; presnap2_scan = ppu_scan; presnap2_dot = ppu_dot; presnap2_vbl = vblank_on; } } } }
+}
 }
 static inline void nmi_poll(const char *site); static void nmi_fire_now(uint64_t frame, const char *site) {
     frame_pad = pad_sample_fn ? pad_sample_fn(wall_no) : 0; pad_bits = frame_pad;
@@ -162,14 +170,16 @@ static uint8_t RD(uint16_t a) { sync_dots();
         int r = a & 7;
         if (r == 2) {
             uint8_t v = 0;
-            if (vblank_on) { v |= 0x80; if (reg2001 & 0x18) v |= 0x40; }
+            { uint64_t _fc = cycles % (uint64_t)CYCLES_PER_FRAME;
+            if (vblank_on) { v |= 0x80; }
+            if ((reg2001 & 0x18) && (_fc >= (uint64_t)SPRITE0_CYCLE)) { v |= 0x40; } }
             ppu_latch = 0;
             sc_latch = 0;
-                        /* NOTE: no vblank clear / no prevent arm here (unlike HW). The
-                           tracer models $2002 as a pure read; clearing hides the rest of
-                           a fired vblank from main-thread $2002 spins and deadlocks the
-                           NG boot storm L8255 spin. Revisit with a real PPU + tracer
-                           upgrade together, never one side alone. */
+                        /* NOTE: no vblank clear on read (unlike HW). bit6 is sprite0 hit,
+                           timed mid-frame when rendering is on (persists thru vblank,
+                           cleared at frame wrap). F5A2/L8250/L8255 spin on bit6;
+                           both sides must stay identical. Full OAM sprite0 is future
+                           work; this unblocks E902/F653 past F5A2. */
             ppu_openbus = (uint8_t)((ppu_openbus & 0x1F) | (v & 0xE0));
             return (uint8_t)(v | (ppu_openbus & 0x1F));
         }
@@ -218,7 +228,7 @@ static void WR(uint16_t a, uint8_t v) { sync_dots();
         ppu_openbus = v;
         if (r == 0) {
             reg2000 = v;
-            if (!(v & 0x80)) { cpu_nmi = 0; }
+            /* edge-gated NMI (tracer rule) needs no suppress on clear */
             /* NOTE: no mid-vblank re-enable fire (unlike HW): the tracer only
                fires on the vblank-entry edge. Keep both sides identical. */
         }

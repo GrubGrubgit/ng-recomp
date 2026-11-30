@@ -4,6 +4,7 @@
 #include <setjmp.h>
 #include <signal.h>
 #include <unistd.h>
+#include <pthread.h>
 /* engine_main.c -- NG pilot engine driver (banks 3+4+5+6+7, base variant;
    Redux (4-byte tune) runs on the same lift; tweak flags: --redux/--base/--bird=N/--knock=N/--drift=N/--wrap=N).
    Appended INSIDE the combined TU (sees runtime.h globals). */
@@ -84,6 +85,25 @@ static void nmi_hook(const char *site, uint64_t frame) {
     if ((nmi_seen % 30) == 0) dump_snap((int)frame);
     if (nmi_seen >= target_frames) longjmp(eng_jb, 2);
 }
+/* The lift models each 6502 JMP to another function as a C call, so the
+   game's infinite main loops (C085->E3B4->D5B3->LE347->C085 and the E902
+   per-wall setup loop) nest ~1KB of C stack per wall. The 6502 state stays
+   exact; only C depth grows. Run on a 1GB-stack thread so long sessions
+   survive (only touched pages commit). */
+static void *eng_thread(void *u) {
+    (void)u;
+    int rc = setjmp(eng_jb);
+    if (rc == 0) {
+        printf("reset: calling b7_entry_FFDA\n");
+        b7_entry_FFDA();
+        printf("reset returned?! wall=%llu\n",(unsigned long long)wall_no);
+    } else if (rc == 1) {
+        printf("TRAP-DURING-RUN wall=%llu nmis=%d\n",(unsigned long long)wall_no,nmi_seen);
+    } else {
+        printf("target frames reached: nmis=%d wall=%llu traps=%d\n",nmi_seen,(unsigned long long)wall_no,trap_count);
+    }
+    return (void *)(long)rc;
+}
 int main(int argc, char **argv) {
     setvbuf(stdout, ((void*)0), _IONBF, 0);
     sigsetup();
@@ -116,16 +136,14 @@ int main(int argc, char **argv) {
     nmi_armed=1; pad_sample_fn=pad_sample; nmi_fire_fn=b7_entry_F91A;
     nmi_log_fn=nmi_hook;
     snapf = fopen("eng_snap.bin","wb");
-    int rc = setjmp(eng_jb);
-    if (rc == 0) {
-        printf("reset: calling b7_entry_FFDA\n");
-        b7_entry_FFDA();
-        printf("reset returned?! wall=%llu\n",(unsigned long long)wall_no);
-    } else if (rc == 1) {
-        printf("TRAP-DURING-RUN wall=%llu nmis=%d\n",(unsigned long long)wall_no,nmi_seen);
-    } else {
-        printf("target frames reached: nmis=%d wall=%llu traps=%d\n",nmi_seen,(unsigned long long)wall_no,trap_count);
+    {
+        pthread_t th; pthread_attr_t at; void *trc = 0;
+        pthread_attr_init(&at);
+        pthread_attr_setstacksize(&at, (size_t)1024*1024*1024);
+        if (pthread_create(&th, &at, eng_thread, 0) != 0) { printf("no thread\n"); return 2; }
+        pthread_join(th, &trc);
+        long rc = (long)trc;
+        fclose(snapf);
+        return rc == 2 ? 0 : 3;
     }
-    fclose(snapf);
-    return rc == 2 ? 0 : 3;
 }
