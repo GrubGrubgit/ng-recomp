@@ -1036,7 +1036,7 @@ for _va in sorted(vecsites):
         assert _t not in _seen, 'vec target value under two banks: %04X' % _t
         _seen.add(_t)
         out.append('case 0x%04X: %s(); break;' % (_t, vectgt(_vb, _t)))
-    out.append('default: __builtin_trap();')
+    out.append('default: { printf("VECUNK %s _v=%04X wall=%llu\\n", __func__, (unsigned)_v, (unsigned long long)wall_no); __builtin_trap(); }')
     out.append('}')
     out.append('}')
 for _dcs in sorted(dtab_consumed):

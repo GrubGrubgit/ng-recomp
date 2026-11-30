@@ -118,3 +118,36 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
 - ./build/eng/eng_run ROM ../../tapes/ng_boot.tape 67   # 65 NMIs traps=0
 - ./build/eng/eng_run ROM ../../tapes/ng_start.tape 1507  # 1507 NMIs traps=0
 - python3 ../engine/parity_check.py eng_snap.bin TRACER_SNAP [--ram-max 30]  # VRAM 0 diffs (rule: engine wall W <-> tracer frame W+1)
+
+## Idle attract loop + /data/data/com.termux/files/usr/bin/sh00E trap-driven DONE (2026-11-30)
+
+- tapes/ng_idle10k.tape (Start@200, pure idle, 12000 walls): full attract loop
+  title(~907-1747)->cinema(~1779-3189)->scroll transitions(scy/scx sweeps
+  3220-4603)->gameplay area(vram 33baab3a55e3, walls 4996-8926, side-view
+  sky/mountain/ground bg, /data/data/com.termux/files/usr/bin/sh400 zero,  script advancing)->story screens
+  (8957/9708 dialog boxes, 10640 terrain)->title again(11033+, scy scroll)
+  ->cinema(11905+). 24000-wall run: two full loops, traps=0 both variants.
+- Trap chain (all wall ~8105-8127, site b5_vec_000E nmi_pc=80BB):
+  800C (bank5 JMP-tab slot: STA/LSR/STA/RTS stub; tentry, ROM-PARITY-OK) ->
+  8009 (JMP 81FD; tentry; note 8009-800B were .byte filler inside 8006s jmp) ->
+  8210 (already lifted; vec case only) ->
+  8296 + 8 static siblings (see below; tentries + vec cases, ROM-PARITY-OK).
+- Dispatch decoded: L80A8 (asl a/tay, pull ret -> $000E, iny, lda (000E),y
+  -> X, iny, lda -> $0F, jmp ($000E)) = RTS-idiom JSR with inline table;
+  entry A = word at ret+1+A*2. Call sites: BFB3 (table 8003/8006/8009/800C/
+  8000/...), 81FD-path (8210/8327), 8210-path (8270/8276/830D/82B0/82CB/
+  82D1/82F6/8296 for values F8-FF). Full $000E universe now in vec-base.txt:
+  000E 5: 8003 8006 8009 800C 8210 8270 8276 82B0 82CB 82D1 82F6 8296 830D 8327
+  (+000E 6 8000, see below). Sibling targets verified LDA/LDY/LDX starts,
+  identical bytes both variants before adding.
+- lift.py: vecsites default now prints VECUNK fn/_v/wall before trapping
+  (permanent trap-driven aid; mkpilot sed still rewrites to engine_trap).
+  addrmap 795 -> 796 (800C) -> 797 (8009) -> 811 (9 siblings + 5 new xrefs), 0 diagnostics.
+- GOTCHA: case 0x8000 in b5_vec_000E comes from the `000E 6 8000` line via
+  vectgt cross-bank amap resolution (appends last, out of sort order). Do NOT
+  add 8000 to the bank-5 line: same-value dup trips the _seen assert.
+- Parity, final binary: start 1507/1507 vram 0 ram_max=162 both variants;
+  mash 2347/2347 vram 0 ram_max=175; boot/mash2/mash3/mash4 traps=0 to 3200.
+- Base-vs-redux idle 12000 snaps BYTE-IDENTICAL: tweak sites (bird/knock/
+  drift/wrap) still never fire on no-hit idle. End-to-end tweak proof still
+  needs a hit-taking gameplay tape (frontier unchanged).
