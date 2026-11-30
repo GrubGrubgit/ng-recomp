@@ -175,3 +175,45 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
   knock/drift/wrap) still unfired: end-to-end tweak proof blocked on reaching
   real gameplay with hits. Next: determine demo-vs-stuck (compare against a
   reference emulator at the vista; check whether real HW advances past it).
+
+## Handover-quality 2026-11-30: attract proven, gameplay still locked
+- eng_dbg every-100-wall log to 12000 (idle + play6, debug binaries deleted
+  after, bins deleted same session): throughout $6D=00 $6E=00 $76=00 $BE=00
+  $04B8=00 $63=00 $8B=00 $65=00 $77=00 $83=00 $84=00 $8A=00 $8C=00 $1E=00
+  $0600=00 $0300=00 $0303=00 $0313=00 (01 during vista) $033F $0380/$0385/$038B
+  $1C/$1D/$56/$59/$5C $A1/$A7, bank=4, pc=FA1F (NMI exit). $0394 cycles,
+  $E6/$E7 active during vista w5000-8926 ($0394 A0, $E6 B2/05, $E7 93/94,
+  $0313=01), else $E6=00. $0700-$0704 all 00 (C124/C128 menu never runs).
+  $0000 cycles 97/80/A1. Main loop C085->E3B4->D5B3->LE347->C085 ($04B8=00
+  -> C0E3, $BE=00 -> C085). E3C9 (dec $76, $65=$10, LE4F6 Start-wait) never
+  taken. $04B8=$C0 via DF3A/LD695 never set; $0400 actors never spawn.
+- Play6 Start@950-975 + Right vs idle: scroll diverges w402-502 (00B9/00EB vs
+  0000, Start skip to cinema earlier) but $6D/$BE/$04B8/$63/$8B/$65/$76 stay
+  00, same vista loop. Start@title skips demo title, does NOT start game.
+- Title menu C124/C128 (A+Right inc $L0000 game $81, A+Left dec game $82,
+  Start game $10 then wait-release, return $L0000; hidden C0E9 JSR C124 then
+  STA $6D) never runs in attract ($0700=00). Next: tape A+Right ($81) /
+  A+Left ($41) during title 907-1747 to change $L0000/$6D, then Start ($08);
+  also Select, B, Up+Start, and A+B+Start+Up $D8 cheat path at C0E9.
+  Tape->game bits: Right $80->$01, Left $40->$02, A $01->$80, B $02->$40,
+  Start $08->$10, Up $10->$08.
+- Boot note: E526 sets $76=02 $65=$10, but every-wall log shows $00 from wall
+  7 ($56=10 w3-4 bank4 init, $56=1B w7 bank5 800F level data). WR watch
+  (patched runtime.h, $65/$76/$6D/$6E/$63/$04B8/$BE) to 30 walls shows ONLY
+  RAM-clear writes (w=1 pc=C06B); EAC1 ($63=$96 from AFB0) / E902 / F653
+  writes not yet logged by wall 32. $65/$76 cleared via C085-loop dec
+  (LF7E4 dec $62/$63, DFE9 dec $65 via $B560[y] with $0400=0) but $8B never
+  sets because D5B3 never calls D63A/DFE9 when $04B8=00. Full chain in
+  scratch/CURRENT_TASK.md.
+- Tracer cap 20M insns (~fr 2355) cannot reach vista (4996-8926 needs
+  ~42-76M). Next: ngtrace with higher MAXM (e.g. 100M) to 9000+ walls idle,
+  compare VRAM to prove demo authentic. Tweak sites unfired (base==redux).
+  Banks 0-2 are data (AF2C/AFC6/AFB0/AF9A/AF42/AF58/BFE0/B000/AC30/AC90/AD20/
+  AD50/AD80/ADB0/ADE0/B300/B400/B500/B560...), 0.0% code - correct.
+- Debug recipe: cp combined_run.c combined_dbg.c, python patch nmi_hook to
+  log every 100 (or 10/1) with $6D/$6E/$76/$BE/$04B8/$63/$8B/$0394/$E6/$E7/
+  $E4/$E5/$0A/$0B/$0300/$0303/$0313/$033F/$0380/$0385/$038B/$1C/$1D/$56/$59/
+  $5C/$65/$77/$83/$84/$8A/$8C/$A1/$A7/oam0-3 + $0000/$0700-$0704, fputc(10)
+  for newline, cc -O0 -I. combined_dbg.c -o eng_dbg, run absolute ROM/tape,
+  cp log, rm bins/binaries same session. WR watch via patched session-home
+  runtime.h.
