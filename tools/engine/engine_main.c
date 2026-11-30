@@ -51,21 +51,27 @@ static void engine_trap(const char *site) {
     printf("TRAP %s (nmi_pc=%04X wall=%llu)\n", site, (unsigned)nmi_pc, (unsigned long long)wall_no);
     longjmp(eng_jb, 1);
 }
-static uint8_t tape_pad[8192];
+/* Tape as (wall,mask) run list (tracer-style): no wall cap. The old
+   wall-indexed tape_pad[8192] silently returned 0 past wall 8191, which ate
+   all inputs on long runs (e.g. the 34200 Start). */
+static int tape_n;
+static int tape_fr[8192];
+static uint8_t tape_mk[8192];
 static void load_tape(const char *path) {
     FILE *f = fopen(path, "r");
     if (!f) { printf("no tape %s\n", path); exit(2); }
     int fr; unsigned mk;
-    int lastf = 0; uint8_t lastm = 0;
-    while (fscanf(f, "%d %x", &fr, &mk) == 2) {
-        for (int i = lastf; i < fr && i < 8192; i++) tape_pad[i] = lastm;
-        lastm = (uint8_t)mk; lastf = fr;
+    tape_n = 0;
+    while (tape_n < 8192 && fscanf(f, "%d %x", &fr, &mk) == 2) {
+        tape_fr[tape_n] = fr; tape_mk[tape_n] = (uint8_t)mk; tape_n++;
     }
-    for (int i = lastf; i < 8192; i++) tape_pad[i] = lastm;
     fclose(f);
 }
 static uint8_t pad_sample(uint64_t wall) {
-    return wall < 8192 ? tape_pad[wall] : 0;
+    uint8_t m = 0;
+    int i;
+    for (i = 0; i < tape_n && (uint64_t)tape_fr[i] <= wall; i++) m = tape_mk[i];
+    return m;
 }
 static void dump_snap(int fr) {
     fwrite(ram, 1, 0x800, snapf); fwrite(vram, 1, 0x800, snapf);
