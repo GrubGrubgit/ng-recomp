@@ -151,3 +151,27 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
 - Base-vs-redux idle 12000 snaps BYTE-IDENTICAL: tweak sites (bird/knock/
   drift/wrap) still never fire on no-hit idle. End-to-end tweak proof still
   needs a hit-taking gameplay tape (frontier unchanged).
+
+## Gameplay probes: pad live, stage never interactive (2026-11-30)
+
+- Pad path proven live end-to-end: E819 strobes + reads 8 bits into $28
+  (bit-reversed vs tape: tape Right $80 -> game $01; tape B $82 ->
+  game $41); snap $28 tracks the tape within a wall. NMI (F91A) polls
+  16x$4016/wall every wall in all states (dbg binary, deleted after; recipe:
+  cp combined_run.c, add pad counters + oam dump, cc -O0, run, delete).
+- Main loop C085: $29==$10 (game-bit4 = tape Start) toggles $1E.7 pause;
+  Up (tape $10 -> game $08) never equals $10. Start@title skips to cinema;
+  Start@cinema skips ~200w. No other button does anything, anywhere.
+- Stage (vram 33baab3a55e3, e.g. play6 walls 4091-8051): OAM = 12 frozen
+  HUD/text sprites, $0400 zero always, no scroll, timer frozen. Area script
+  DOES run: $0394 cycles 36/a0/1b/04/1f/53/70/04, $E6 0000->0594->A994->5C95,
+  $000E vectors fire (see above). Dialog screens show 25-sprite text blocks.
+- Tapes play1 (Right+B/A), play2 (Start@title), play3 (Start@stage), play4
+  (Start@cinema x2), play5 (Up taps), play6 (clean Start@title + Right),
+  play7 (Left mirror + state census), play8 (Start@2nd title): all traps=0 to
+  12000-15000, all converge to title->cinema->vista->story->title loop.
+  The vista never yields control in any probe; base==redux everywhere.
+- Banks 0-2 still 0.0% code, never called (no traps). Tweak sites (bird/
+  knock/drift/wrap) still unfired: end-to-end tweak proof blocked on reaching
+  real gameplay with hits. Next: determine demo-vs-stuck (compare against a
+  reference emulator at the vista; check whether real HW advances past it).
