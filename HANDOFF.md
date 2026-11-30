@@ -1,0 +1,56 @@
+# NG pilot lift -- handoff (2026-11-30)
+
+Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot.sh), boot + Start-tape parity vs ngtrace. Banks 0-2 are data (0.0% code, never mapped in boot/start tapes). Redux is a 4-byte tune (b0 B56B bird dmg 3->1; b7 E1A3 knockback 1->0; b7 EEF5 drift 00.80->01.80; b7 E3D8 wrap-back LDX 10->12); single lift + 4 tweak flags (flags TBD); Redux ROM is A/B ground truth only.
+
+## Sources
+
+- Disasm: ../ng-disasm (ROM-PARITY-OK both variants, 9/9 banks + full ROM). Tentries + info/ committed.
+- Lift: tools/lift/{lift.py,gen_bank.py,gen_addr.py,runtime.h,mkpilot.sh,vec-base.txt}. Engine: tools/engine/{engine_main.c,parity_check.py}. RE: tools/re/census.py. Tapes: tapes/{ng_boot,ng_start}.tape.
+- Build: cd tools/lift && sh mkpilot.sh -> build/eng/eng_run (git-ignored). addrmap 769 addrs / 769 prov, 0 diagnostics, combined ~880KB.
+
+## Runtime model (runtime.h)
+
+- PPU/NMI: $2002 pure read (no clear-on-read, no prevent_vbl suppression); NMI fires on vblank entry iff reg2000&0x80; DMA +512 to match tracer; wall wraps at scan 260 (= floor(cycles/CYCLES_PER_FRAME)); engine wall W <-> tracer frame W+1.
+- JSR push-2/call/S+=2; JMP tailcall; RTS bare return; RTI S+=3+return; PLA/PLP/PHA/PHP exact.
+- win_ dispatch: always (any JSR/JMP to a window addr dispatches on live swbank; prescan fix allows win on both jsr+jmp; #ifndef guards for combined-TU dup defs).
+- Consuming-trampoline tailcalls (4,0x8312),(5,0x80A8),(6,0x818E): push+call+return, no S+=2 (callee eats return via PLA/PLA as data ptr + JMP-ind; chain final RTS pops caller caller, balanced upstream). Indexed-indirect ($80,X) + KILGAP $27 + DOP2 2-byte NOP fused.
+- NMI-S-DRIFT check with wall# on stderr (net S change across nmi_fire_now).
+
+## Entry points / VEC / ADDRMAP
+
+- Engine reset b7_entry_FFDA, NMI b7_entry_F91A (fixed vectors NMI F91A RESET FFDA IRQ FA1F, both variants).
+- Tentries (ng-disasm/tentries/): prg3 80F4 8137 8161 8217 822B 82B9 837A 8000 83CB 83E6 84C3 84D7; prg5 8000 800F 8025 80BE 8126 8139 8176 8193 81D4 81FD 8210 8396 83A3 83B4 BFB3 8003 8006; prg6 8006 805C 807F 812A 8157 8166 8171 81A4 8222 82BE BFB3 8000; prg7 F91A FFDA. Same set committed for Redux (tentries-ng-redux/, addresses identical, data-only diff).
+- VEC (tools/lift/vec-base.txt): 000E 5:8003 8006; 000E 6:8000; 00F6 3:83CB 83E6 84C3 84D7; 00F9 3:8000; 0017 7:FFDA; 0000 7:FFDA.
+
+## Parity evidence
+
+- Boot (tapes/ng_boot.tape, one line 0 0): engine 65 NMIs / wall 67, traps=0. vs tracer 70f: OFFSET +1 vram_bad=0, RAM max 27 at fr 2 (stack-page sample phase + $000E scratch + counters).
+- Start (tapes/ng_start.tape: 0 0 / 200 8 = Start from wall 200): engine 1507 NMIs / wall 1514, traps=0. vs tracer 1520f: VRAM 0 diffs all 1500 matched walls at +1. RAM ~110-200 diffs = stack page in flight (engine samples at frame-wrap/mid-frame depth, tracer at frame end/parked) + zp transients + $0600s (see sound note).
+- Redux A/B: engine on Redux ROM 65 NMIs vs tracer 70f: OFFSET +1 vram_bad=0, RAM max 27 (same shape as base boot). Single lift covers both variants.
+
+## S-drift findings (2026-11-30, resolved as benign)
+
+- NMI-S-DRIFT, wall-tagged: w=202 F7->07, w=206 07->17 (park b4_L823B); w=903 17->27 (park L823B); w=1437 27->29, w=1458 29->2B (park b4_L8255). Full chain F7->2B over 1500 walls; traps=0, VRAM=0 throughout.
+ - UNWIND:log attribution (debug build build/uw, gen_bank UNWIND:log): systematic +2/call at win_L837A / win_L82B9 (bank3 targets via b3_L82CD / b3_L8062) + +16/call at win_L8000 (via b7_LF9E0) and win_L823B (via b4_L80EC).
+ - Mechanism (proven, both sides): the $00F6 sound/slot fan (b3 @82D6 JSR 837A -> JMP ($00F6) -> {83CB,83E6,8448,8471,84C3,84D7,84F2,8500,8535,...}) is a one-level-unwind dispatch idiom. Targets end PLA/PLA...+RTS that discard the JSR return and land back at 82D9 (caller continuation). Verified straight-line at 84D7-84F1: LDA#7F/AND $0606/STA $0606/LDX $F3/../STA $4000,X/PLA/PLA/RTS. Tracer ty4 RTS-mismatch edges confirm HW unwinds at the same sites (84F2->8071 x2, vec-8388 dispatches to 84D7 x2, hundreds of ->82D9 landings). Lift models every op 1:1, so per-event S effects are exact.
+ - Absolute S is NOT comparable across sides: engine snaps at frame-wrap (mid-frame/handler depth) vs tracer at frame end (parked). Tracer frame-end S flat F2-F7; engine parked-S ramps with legitimate game stack restructuring at transitions. No fix needed for parity.
+
+## Sound/slot scheduling note ($0600s, $00F6, $031D)
+
+- Engine holds $0606/$031D/$00F6/$00F7 at 00 while tracer advances them (31D 00->01 at wall 349; 606 05/0A at 519/524 then 02/F6=80 at 539, F4 at 864+, D3 at 1249+; tracer F6/F7 vary per slot phase). Engine rejoins the same trajectory ~900 walls later (606 05/0A/02/04 + F6 80 at walls 1419-1459 = tracer 519-559; 31D 00->01 at 1249 = tracer 349).
+ - Render/logic unaffected (VRAM 0 all walls): this fan writes APU $4000+X + $0600 scratch + slot state, none of it snapshotted or rendering-relevant. Verdict: sound/slot-subsystem scheduling divergence (cycle-phase in $00F6 vec reads / $031D-gated path at b4_L825A / $0606 RMW latch at 84D7 which self-zeros once 0). No action for parity; future APU verification needs cycle-exactness or APU-state compare.
+
+## Pending
+
+- Tweak flags: 4 patch points (b0 $B56B; b7 $E1A3, $EEF5, $E3D8) as menu/compile flags. Lift marks sites; Redux ROM stays A/B ground truth.
+- Banks 0-2: 0.0% code, never mapped in boot/start tapes. Mine on first touch (trap-driven: tentries + ROM-PARITY-OK + relift + win/vec auto).
+- Longer/more-button tapes past title into gameplay; trap-driven iteration.
+- UNWIND:log available via gen_bank UNWIND:log (debug builds only; production eng_run is log-free).
+
+## Smoke (repro)
+
+- cd ../ng-disasm && sh tools/rebuild.sh && SUFFIX=ng-redux ROM=../work/roms-new/ng-redux-v1.nes sh tools/rebuild.sh  # 9/9 PARITY-OK + ROM-PARITY-OK both
+- cd ../ng-recomp/tools/lift && sh mkpilot.sh  # addrmap 769/769, build/eng/eng_run, 0 diagnostics
+- ./build/eng/eng_run ROM ../../tapes/ng_boot.tape 67   # 65 NMIs traps=0
+- ./build/eng/eng_run ROM ../../tapes/ng_start.tape 1507  # 1507 NMIs traps=0
+- python3 ../engine/parity_check.py eng_snap.bin TRACER_SNAP [--ram-max 30]  # VRAM 0 diffs (rule: engine wall W <-> tracer frame W+1)

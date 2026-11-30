@@ -40,3 +40,16 @@ Boot tracer (ngtrace, 300f, no tape):
 Read: mapper control lives in fixed bank 7 (STA BFFF/DFxx serial idiom,
 per RE notes 9 textbook runs). No SRAM traffic expected (no battery).
 Lift starts at banks 3/4/5/6/7 + fixed; banks 0-2 mined on first touch.
+
+## 2026-11-30 -- pilot lift + parity (HANDOFF.md has the full story)
+
+Seeded analyze coverage (tentries landed, base / redux):
+- b0 0.0% / 0.0% (data)  b1 0.0% / 0.0% (data)  b2 0.0% / 0.0% (data)
+- b3 5.7% (931B: trap-mined 80F4..84D7 set + 8000/83CB/83E6/84C3/84D7)
+- b4 13.8% (2254B: harvest JSR targets 8000/80BE/... live in boot+start)
+- b5 4.2% (695B + 8003/8006 vec)  b6 4.3% (703B + 8000)  b7 56.5% (9253B, fixed bank)
+- Redux identical shape (4 data bytes move no code; same tentries).
+
+Tracer (ngtrace, 1500f start tape 0 0 / 200 8): 1495 NMIs, ends b5 $80CD (gameplay). Per-frame driver b3 8000 (JSR x297 in boot); $00F6 sound/slot vec fan at b3 837A->(00F6) with one-level-unwind targets (RTS-mismatch ty4 edges, all landing 82D9); trampolines BFB3/L8312 + twins (5,0x80A8),(6,0x818E) consuming PLA/PLA+JMP-ind; main parks in b4 L823B/L8250/L8255 vblank spins, NMI handler runs the frame.
+
+Lift: TRAMPOLINE_TAILCALLS + always-win + $2002-pure-read + DMA+512. Engine: boot 65 NMIs / start 1507 NMIs, traps=0. Parity: VRAM 0 everywhere (boot, 1500 start walls, Redux A/B). Known-benign: sample-phase S/stack diffs; NMI-S-DRIFT chain F7->2B (legit surgery, 1:1 modeled); $0600/sound-slot scheduling divergence (video-clean, APU-needs-cycle-exactness).
