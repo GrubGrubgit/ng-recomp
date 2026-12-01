@@ -528,3 +528,28 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
   (A1 hp01 entry = one hit from death). Then testgame21 with
   targeted tweaks (Star-grab cells, denser sword/Up+B in
   08xx-0B00 + room-1 intro), still tiled per-18k-block.
+
+## Pulse breakthrough + ninpo disasm (testgame21, tgI)
+
+- Theory: sword swings are EDGE-triggered (held B = one swing at hold
+  start). Test: testgame21 = t20-block0 to 12100w with base holds
+  pulsed 82/80 every 10w (A-taps 81/41 untouched) + Up+B every 200w
+  (5x density, 29 taps). tgI (111M insns): FIRST-PASS Fire Wheel
+  $80 at fr3780 sc058C (t19c never armed first pass; Star only came
+  on 3rd pass). A1 reaches sc07AD fr9000 hp01 lives02 (one MORE life
+  than t19c). Death ~fr9500-10000 (02->01). 0 novel ty==3 implied
+  (census in tgJ). Pulse ADOPTED for all future tapes.
+- Ninpo disasm (bank7 lift): ED55-ED78 (in ED0D-family EBEE player
+  handler): requires $84 bit3 set, $C9 == $85 (CMP+BNE exit), $64 >=
+  5 (SBC $64-=5, BMI exit), then A=$1A -> $0600 (projectile spawn).
+  Other EBEE entries check $C9 == $85 (EC7B/ED0D/EDB1) vs $80 (EE99
+  body at 27983 - the Wheel handler, which DOES fire per census).
+  Our $80/$81 arms never spend $64 (no -5 steps ever observed) -
+  Up+B 7w taps never catch the right state (probably latched/
+  airborne during dense climb; $84.3 edge never sets).
+- NEXT (testgame22): tile pulse everywhere (all 5x18k blocks) + keep
+  500w Up+B + add 15w Up+B holds at body-abs
+  [4950,6450,7950,9450,10550,12050,13550] (post-pickup windows +
+  late gauntlet + pre-exit; inert when unarmed, screen-clearing when
+  armed+grounded). Watch $64 -5 steps, first-pass arms, hp/lives at
+  0B00, room-1 entries. Full 90k (tgJ) for direct tgG comparison.
