@@ -347,3 +347,24 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
   checkpoint 0568. Lantern breaks are desync-dependent (A3/A4 got none).
 - testgame15: t10 + Up+B every 500w (x213, no restore; next cell
   reasserts) + Start taps 15014/26514/38014/49514, 60000w -> 5 attempts.
+
+## ROOM 0 CLEARED: exit at scroll $0B00 -> room 1 (barbarians!) (tg19/t15)
+
+- testgame15 to 60000w (tg19, 566M insns): maxscroll=$0B00. A1 (t10 cells)
+  reaches 0B00 ~w11100 (hp=02 lives=00) -> room transition ~w11300-11400:
+  scroll resets 0000, timer refills $96, $6D=01 $6E=01 (area 1 / room 1),
+  bank-3 intro 11500-11700, then death (lives 00) -> lives=02/hp=$10
+  continue-init -> LE4F6. $0300=$81/$0304=$88/$0303=$18/$0313=$11 around
+  the transition (cutscene/area state, TBD).
+- Room-1 actors CONFIRMED via E251 in fr 11300-11900: CCA5 CCC5 CCE1
+  CCEC CD02 (barbarian walk/stride/stop/hold/turn? = kind $17 table) -
+  all inside the mined 97. Full-60k ty==3 census: NO unmined targets.
+- Exit_tile handlers (E898-E8A0) did NOT fire: the 0B00 exit is
+  scroll-driven (scroll >= pages), not tile-driven. LE88C table's role TBD.
+- A2-A4 + paused-A5 as before (weapons $81/$80, checkpoints, time-ups).
+  A4 stalled at latch 044B (no A-taps after 40000 in t15!). 49514 tap hit
+  live A4 -> pause to 60000. Lesson: taps must land in LE4F6; attempts
+  can outrun 11.5k spacing.
+- testgame16: t15 + dense 25w cycles extended 40020-70000 (A1-exit cells
+  0-40000 untouched) + Up+B to 70k + Start taps respaced to 14k
+  (15014/29014/43014/57014), 70000w. Deterministic A1 exit + full attempts.
