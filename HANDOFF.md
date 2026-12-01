@@ -267,3 +267,17 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
 - Next: run t12 (LE4F6-exit proof), then t11 (survive past room-0 end
   $0B00: died 117px short at $0A97 with lives already 00; calm phase
   should take less chip damage through the boxer gauntlet 0521-0A8B).
+
+## LE4F6-exit + pause-loop proof (2026-12-01, testgame12/tg15)
+
+- testgame12 = testgame10 + Start@11500/11520 + Start@11700/11720, 20000w:
+  Start#1 EXITS game-over LE4F6 -> FULL NEW GAME (w11600 bank-3 cinema,
+  scroll $000D hp=$10 timer=$95 $0300=$07; w11700 live gameplay scroll $51
+  hp=$0F = took a hit within 100w of spawn). No new ty==3 in tg15 census
+  (EE55 still never fires; DBC5->DBE1 the only AI fire).
+- Start#2 landed in live gameplay -> PAUSE ($1E=$80 confirmed in snaps,
+  F5A2/F5A5 2-PC spin, all RAM frozen w11800-20000). F5A2 = pause loop.
+  Lesson: never single-Start inside live play; use late pairs (pause+unpause
+  = ~40w hiccup if alive, continue-skip if at LE4F6).
+- Validated loop: death -> bank-3 game-over text -> LE4F6 -Start-> new game
+  (cinema -> gameplay). testgame13 = testgame11 + Start pair 35000/35020.
