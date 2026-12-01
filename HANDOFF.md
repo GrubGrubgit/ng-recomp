@@ -574,3 +574,25 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
   survival. Best program remains t20 clean movement. NEXT (t24):
   t20 + pulse ONLY in pickup windows body-abs 1500-2100 (Star)
   + 4500-5600 (Wheel), per block. About 7200 entries. tgL 90k.
+
+## Surgical pulse fails, early-pulse tradeoff, strategy reset (tgL/tgM)
+- t24 (t20 + pulse ONLY in pickup windows 1500-2100 + 4500-5600):
+  tgL 90k: blocks 0888/07E7/0977/0974/08DB, ZERO 0B00, no exits.
+  Wheel only fr44100 (block2, late). Windows MISSED the real
+  pickup walls (Wheel lantern needs edges at 3700-3900, Star at
+  1700-2100 unhit). Windowed pulse = worst of both. 0 novel.
+- t25 (t20 + pulse 800-8000 per block): tgM 90k blocks 0981/08EC/
+  08DF/073B/08A7, no exits. First-pass Wheel AGAIN fr3800 (3/3
+  with 800-8000 pulse: t21, tgJ-b0, tgM-b0 - edge mechanism
+  CONFIRMED) but scroll down 1-2 screens vs t20 everywhere.
+- TRADEOFF (repeatable): early-pulse arms first pass but costs
+  scroll/survival (swing-lock); t20 clean movement reaches 0B00.
+  Attempt-to-attempt variance is large even within one tape
+  (deterministic chaos: early kills cascade) - single-run deltas
+  of 1 screen / 1 life are NOISE. Only multi-block-consistent
+  effects count (holds-poison 3/3, Wheel-grab 3/3).
+- RESET: stop marginal program tweaks. t20 stays the base. Next:
+  (1) 12.1k A1-screening family (fast) targeting the 05xx-07xx
+  life loss (lives02 entries); promote winners to 90k. (2) room-1
+  intro autopsy + tactics once lives02 entries exist. (3) hp
+  refill routing (03-0C refill seen - food at fixed scrolls?).
