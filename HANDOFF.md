@@ -233,3 +233,37 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
 - tapes/testgame4 (A every 30w) parks at the wall forever (ry frozen): toward-wall taps are action 0Ah no-ops. tapes/testgame5-6 alternate A+Left/A+Right: jump off left face, drift back, regrab (cf 03<->0C, sc 0348-035c, grabs ry a0->b7...). Tight 25-wall cycles (testgame7: 5w tap + 20w hold) climb monotonically (grabs a6->9e->96->8c) and top the wall near ry 83h, scroll passes 035C.
 - Over the wall: E243/LC195 boxer family kinds 44-49 (C1F9 C21D C241 C26A C27C C2A3) mined via filtered-tracer enumeration (VECUNK C1F9 at w2107). Boxer gauntlet sc 0360-0521, then stuck again at second wall sc 0521 (same latchable mechanic). Deaths respawn at checkpoint sc approx 0265 with full hp (lives 02->01->00, then LE4F6 card).
 - Second-order dispatch found: DBC3 jmp (0017h) with table DBC9 (12 entries, indexed by 04C9h): DBE1 DBE5 DBF8 DC00 DC2A DC13 DC17 DC48 DC66 DC6C DC72 DC78, all mined (AI routines near hound/batter code). Exit_tile table LE88C (kinds 0A-0F -> E898 E899 E8D2 E8EA E8A0) mined preemptively; never fired yet (no exit touched). vec-base 0017 line holds DBC9+exit, 0000 line holds actors; tentries match. bank7 code 65.8 pct.
+
+## Death autopsy + bank model + survival plan (2026-12-01, uncommitted tapes)
+
+- testgame10-fixed (Up+B at x513 off-grid) to 40000w (tg13: 417M insns): NO
+  new ty==3 targets. $C9 (weapon) = 00 and $64 (ninpo) = 00 the whole run,
+  so Up+B can never fire Jump&Slash (needs weapon $81-$85 + ninpo). One
+  ninpo pickup at ~w10910 ($64 00->05), lost at death.
+- Death at ~w11135 (scroll $0A97, hp 01->00, $8B bit $40 = dead flag): scroll
+  rewinds to $0A8B, then full re-init (hp=$10 lives=$02 ninpo=$00, $8C=$C0,
+  timer frozen $4D, $0300=$88?, $0313=$11) and the run sits in the bank-3
+  text engine ($8062 loop, 81DD/8388 dispatches) w11150-11300, then LE4F6
+  Start-wait (E4F6/E4F8 spin) w11400-40000. Lives=00 since w8000, so this
+  death = game over (no checkpoint respawn). Start-after-death untested.
+- Bank model corrected: PC >= $C000 ALWAYS executes fixed bank 7 (bk field
+  is just the $8000-window register). Real fixed-bank sites: E251 (actor
+  dispatch, routine entry E243: LDA $0410,X..JMP ($0000), 17 targets),
+  DBC5 (AI dispatch, routine entry DBC3: LDA $04C9,X..JMP ($0017) at DBC5,
+  table DBC9 12 entries), EBEE (JMP ($0017) site, targets EC7B/ED0D/EDB1/
+  EE55/EE99), F82E (JMP ($0000) site, 6 F-targets). True switched-bank
+  dispatches only: bank3 81DD/8388 (dialog/text, vec 00F9/00F6), bank5
+  80BB, bank6 81A1 (vec 000E). Banks 0/1/2 hold NO indirect sites (data +
+  per-frame mapped: FA13->2, C03D->0, D8E8->2, F94A->1, F9FB->3); all 8
+  banks differ ~15-16KB pairwise (no engine copies).
+- tg14 (testgame10 to 11300w, -r 5 fine snaps) site census: bk=E251x17,
+  EBEE->ED0D/EDB1/EE99, F82E->all six, DBC5->DBE1 (first+only AI-index fire
+  at w10907), bank3 81DDx5/8388x15, bank5 80BB, bank6 81A1. EE55/EC7B and
+  11/12 AI routines did not fire in this run (mined earlier or static).
+- Tapes (untracked): testgame8 (sparse climb), testgame9 (dense 25w climb),
+  testgame10 (t9 + off-grid Up+B), testgame11 (t9 to w8600 then calm
+  Right+B hold + A-taps/200w + A-away/1000w + Up+B/2000w, to 40000w),
+  testgame12 (t10 + Start@11500/11700 to probe LE4F6 exit, to 20000w).
+- Next: run t12 (LE4F6-exit proof), then t11 (survive past room-0 end
+  $0B00: died 117px short at $0A97 with lives already 00; calm phase
+  should take less chip damage through the boxer gauntlet 0521-0A8B).
