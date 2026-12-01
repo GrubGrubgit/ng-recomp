@@ -281,3 +281,24 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
   = ~40w hiccup if alive, continue-skip if at LE4F6).
 - Validated loop: death -> bank-3 game-over text -> LE4F6 -Start-> new game
   (cinema -> gameplay). testgame13 = testgame11 + Start pair 35000/35020.
+
+## Survival attempt + farming strategy (2026-12-01, testgame11/tg16)
+
+- testgame11 (dense climb to w8600, then calm Right+B + sparse taps) to
+  40000w (tg16: 410M insns, final PC=E4F8 LE4F6): FAILED differently.
+  Early: lives 02->01->00 by w7000 (deaths), checkpoints. w9500: first
+  WEAPON pickup ($C9=$80 Fire Wheel, ninpo $64=00 so unusable) at sc=05FC
+  while latched $8C=$03. w9500-15000: STUCK latched at sc=05FC (sparse
+  taps cannot climb), hp 03, refill to 0C ~w14xxx. ~w15600: TIME-UP death
+  (timer $63 0C->00) -> lives=02?? sc=0773 hp=$10 tmr=$02 park at LE4F6
+  w16000-40000 ($0300=$00 $0313=$00 this time). maxscroll=0827 < 0B00.
+- Lessons: (1) sparse taps stall on latches - dense 25w cycles are the
+  vehicle; (2) the timer is real (~107w/tick, time-up ~15.6k); (3) need
+  more lives/hp through the 0521-0A8B boxer gauntlet.
+- tg16 ty==3 census: no unmined targets; DBC5 fired DC13+DC72 (two more
+  AI routines confirmed live, already in tentries).
+- Farming strategy: periodic Start TAPS (not pairs - releases come from
+  interleaved original cells) every 5000w: gameplay->pause+unpause hiccup
+  (two taps 40w apart), cinema->skip, LE4F6->continue+skip. Continue
+  desyncs tape-vs-state = varied attempts per run. testgame13 = t10 +
+  Start taps at x013/x053 of 15000-35000.
