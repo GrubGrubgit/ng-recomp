@@ -457,3 +457,45 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
   weapon route: A2 got Star $81 at sc~02AC + ninpo; micro-adjust
   sc0250-02C0 cells to grab it, then existing Up+B taps clear screens
   (grounded zones only). 100k reruns are pointless (deterministic).
+
+## Sword-saturation breakthrough: room-1 WITH lives (t19b fail + t19c success, tgE/tgF)
+
+- RAM map pinned by snap autopsy: $65=hp ($10 full), $76=lives ($02),
+  $63=timer ($96), $51/$52=scroll, $C9=weapon, $64=ninpo, $8B dead ($40),
+  $8C latch, $0300/$0303/$0313 area markers. Baseline t17 room-0 deaths:
+  hit ~w2540 sc047C hp02 + kill ~w2640-3000 sc04F6-0521 (lives 02->01,
+  respawn sc0021); kill ~w6260 sc0824 hp02->00 $8B=$40 (lives 01->00,
+  respawn sc0827 latched 150-190w treadmill, auto-reload via LE409 tail
+  edge E41F->E902 to sc0000).
+- testgame19b (t17 + B OR-ed into ALL early cells 800-8000, A-taps
+  81->83/41->43): CLIMB KILLER. Diverges fr820, stuck at first wall 035B
+  fr2000-6980 ($8C=03 treadmill, hp07 lives02, timer 62->3D bleed).
+  Lesson: A+away climb taps must stay B-free; base holds may carry B.
+  Kept as documented negative result.
+- testgame19c (t17 + ONLY base 80->82 in 800-8000, A-taps 81/41 clean,
+  matching the post-8000 pattern): prevents BOTH room-0 deaths in the 7k
+  window. fr2500 sc0516 hp05 (baseline 047C hp02); fr2700 sc05B7 hp03
+  lives02 alive past 0521 (baseline dead lives01); fr6260 sc05FB hp0A
+  lives01 alive (baseline death lives01->00). 7000w ends sc078B hp06
+  lives01 vs baseline sc0169 hp0D lives00.
+- tgE (t19c 12100w, 111M insns): maxscroll $0B00 @~w8500 hp02 lives01
+  (baseline: lives00); room-1 entry sc0000 tm96 $0300=$81/$0303=$18 with
+  hp01 lives01; room-1 intro death -> lives00; second attempt grabs Star
+  $81 + ninpo $19/$1E (Up+B economy live; baseline $64=00 all run).
+  ty==3: 0 novel (62 distinct, 1.72M recs vs 193-entry vec-base).
+- tgF (t19c 70000w, 680M insns, 7.42M recs, final LE4F6): 0 novel ty==3
+  (69 distinct). ONE room-1 entry (A1 fr8900 lives01, 0B00 held
+  fr8500-8800); A2-A5 desynced (LE4F6-tap restarts run mid-pattern
+  inputs at scroll 0) and never reach 0B00. Weapon $81 live at fr45000.
+  FIRST exit_tile fire ever: E8A0 x1 at fr8721 (src E889, bk2) at sc0B00
+  just before the fr8900 transition - the room-0 exit IS tile-driven
+  (earlier scroll-only conclusion was from 0-fire runs that never
+  touched it with lives). Barbarians CD02/CCE1/CCA5/CCC5 active room 1;
+  AI DBC5->DBE1/DC13 only. No bosses/stage-2 yet (single room-1 visit,
+  intro death).
+- NEXT: (a) re-sync attempts - loop the successful A1 0-12k input
+  program per attempt instead of LE4F6-tap desync, or add post-8000
+  approach holds so restarts play early scroll correctly; (b) keep A1
+  alive through room-1 intro (hp01 entry is one hit from death -
+  prevent the ~fr3000-3500 lives02->01 loss in the 05xx-08xx gauntlet,
+  and/or grab Star $81 at sc02AC grounded); (c) then boss/stage-2 mining.
