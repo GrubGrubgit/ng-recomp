@@ -327,3 +327,23 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
   traps=0, engine testgame.tape 6500w traps=0.
 - Commits: ng-disasm 93719ed. testgame14 = t10 + single Start taps at
   15014/26514/38014 (continue farming without pause-park).
+
+## Farming works: 4 attempts/run, weapon windows found (tg18/testgame14)
+
+- testgame14 (t10 + single Start taps 15014/26514/38014) to 40000w: FOUR
+  desynced attempts. A1 dies 0A97 ~w11135 -> LE4F6; tap -> A2 (dies
+  ~w20800 at 07BB, lives 00); tap 26514 -> A3 (reaches 07EA, dies
+  ~w35700); tap 38014 -> A4 (alive at 40000, sc=0537 hp=05 lives=02).
+  maxscroll still 0A8B. NO unmined ty==3 (room 0 only).
+- Ninpo economy decoded: lanterns give ninpo refills ($64 grows to $24)
+  + WEAPONS at fixed scrolls (A2: Throwing Star $81 at sc~02AC,
+  Fire Wheel $80 at sc~05AC). Weapons lost on death. Up+B taps MISSED
+  both windows (16513 latched $8C=03; 20513 unknown state, no spend).
+  Star costs 3, Wheel 5; had 0A/16 ninpo. A2 held $81+w0F ninpo at
+  w16800-17300 grounded fighting - a tap THERE would have fired.
+- Attempt-2 autopsy (15000-17600): continue -> sc 0000; hits by w15300;
+  ninpo 05/0A pickups sc 0136/015C; weapon $81 sc 02AC; wall-1 latch
+  035B (16500-16600); gauntlet 0347-0568; death 054D (lives 02->01) ->
+  checkpoint 0568. Lantern breaks are desync-dependent (A3/A4 got none).
+- testgame15: t10 + Up+B every 500w (x213, no restore; next cell
+  reasserts) + Start taps 15014/26514/38014/49514, 60000w -> 5 attempts.
