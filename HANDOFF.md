@@ -403,3 +403,26 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
 - LESSON: death with lives 00 does NOT need Start to reload (lives
   refill automatically); Start is only needed to EXIT the ensuing
   LE4F6. 14k tap spacing works because attempts die within ~11-14k.
+
+## tg23: testgame18 to 100000w (8 attempts, still no new code)
+
+- tg23 (t18, 100k, 975M insns, 10.46M edge recs, final PC=8357/bk3 =
+  live gameplay): novel ty==3 = 0 vs 185 mined. maxscroll still $0B00
+  (A1 @w11100). Rooms seen: {0, 1}. Taps 15014/29014/43014/57014/
+  71014/85014/99014 all land clean (attempts die within ~11-14k).
+- Attempt map: A1 room-1 entry (RESET w11400) -> intro death ->
+  auto-reload -> LE4F6; A2 ($81 weapon @20000, checkpoint 05FB/078B)
+  -> LE4F6 ~24400 -> tap 29014 A3 (checkpoint 078B) -> LE4F6 ~37700
+  -> tap 43014 A4 (checkpoint 078B) -> LE4F6 ~52700? -> tap 57014
+  A5 -> 71014 A6 -> 85014 A7 (02->01 @~87864, checkpoint 0000)
+  -> 99014 A8 (alive at 100000, sc=026a hp09 lv02).
+- CONFIRMED mechanics: death with lives left -> checkpoint respawn
+  (sc=last-checkpoint e.g. 05FB/078B, tm refills 96); death with lives
+  00 -> game-over card (~35w) -> LE438 auto-reload (hp10 lives02)
+  -> ~220w frozen cinema (tm/sc stuck) -> LE4F6 Start-wait; Start tap
+  exits to full new game. Pause never hit (1e=00 all run).
+- NEXT: blind attempts are now deterministic repeats - A1 always
+  enters room 1 with 0 lives. Need tool-assisted room-0 survival
+  (save the 02->01 @2700 sc0521 and 01->00 @6300 sc0827 lives)
+  so room 1 is entered with lives to spare (boss/stage-2 mining).
+  tg22r.snap (-r 5) has actor RAM ($0400) for autopsy of both deaths.
