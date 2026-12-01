@@ -302,3 +302,28 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
   (two taps 40w apart), cinema->skip, LE4F6->continue+skip. Continue
   desyncs tape-vs-state = varied attempts per run. testgame13 = t10 +
   Start taps at x013/x053 of 15000-35000.
+
+## Full LC195 action-table mining (2026-12-01, 97 new routines)
+
+- Two-level dispatch PROVEN: LC195[kind] = per-kind ACTION TABLE base
+  (data, never executed); E251 target = table[action] ($0410,X index).
+  Kind-00 table C1ED holds the 6 boxer actions (boxer actors use kind 00
+  + action 0-5); LC195[44..49] = the action routines themselves (never
+  used as table bases). Fired targets were always action routines.
+- Read all 47 live tables from ROM; action counts visible (words run to
+  the `A5 79 09 40` stub-tail marker or code): every fired action sits
+  exactly in its kind's table. Cross-checked all tables against the
+  ng-progress routine names (gunner C2B6/C2DC/C307, thrower, knife,
+  crouch, kicker, runner, bat, dog, bird(2), jet, ninja(5), stone(5),
+  ghoul(3), lurker(4), shots, barbarian(8), bomber(4), basaquer(6),
+  kelbeross(3), malth(6), bolts(3), devil(2), ball(2), jaquio,
+  final-boss(3), sickle, leave). Kind 43 = pure leave.
+- Added 97 action routines (deduped; k28/k30 share 5) to prg7.tentries
+  (+redux twin) and vec-base `0000 7`. First attempt wrongly added the
+  41 TABLE pointers as code entries (broke lift: fall-through into table
+  bytes `DC C2...` at C2B2); reverted, added action routines instead.
+- Rebuild base+redux ROM-PARITY-OK; bank7 code 73.2 -> 86.2 pct. Relift
+  OK (addrmap 874 -> 1145). Verify: boot 70 traps=0, start 1510
+  traps=0, engine testgame.tape 6500w traps=0.
+- Commits: ng-disasm 93719ed. testgame14 = t10 + single Start taps at
+  15014/26514/38014 (continue farming without pause-park).
