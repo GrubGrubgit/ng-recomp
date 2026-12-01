@@ -368,3 +368,38 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
 - testgame16: t15 + dense 25w cycles extended 40020-70000 (A1-exit cells
   0-40000 untouched) + Up+B to 70k + Start taps respaced to 14k
   (15014/29014/43014/57014), 70000w. Deterministic A1 exit + full attempts.
+
+## tg20 VOID + testgame17 fix + tg21/tg22 room-1 death autopsy
+
+- testgame16.tape BUG: head is '0 0 / 225 0 / 425 0' - the 200/400
+  two-Start entry was dropped when building t16. tg20 (70k) ran pure
+  attract (scroll/hp/lives 00 all run, bk 3/4, final PC=8482/bk3).
+  6.18M edge recs, 0 novel ty==3 vs 185-entry mined set.
+- testgame17 = t16 + restored '200 8 / 400 8' entry (first 1095 lines
+  identical to t15). Committed here + testgame18 (100k: t17 head
+  <70000 + grid extension to 100000, taps 71014/85014/99014).
+- Up+B RULE CORRECTED: taps at x213/x513/x713, i.e. 100-wall blocks
+  (w//100)%10 in {2,5,7} offset +13 - NOT every-500w. t18 extension
+  uses the true rule (t15-t17 all follow it; notes saying x213-only
+  were incomplete).
+- tg21 (t17, 70k, 681M insns, final PC=E4FA/bk7 = LE4F6): 5 attempts.
+  A1 0B00@w11100 -> room-1 intro (rm=01 ar=01 tm=96) -> death ->
+  reload -> LE4F6; tap 15014 -> A2 ($81 weapon w21000) -> LE4F6@28000;
+  tap 29014 -> A3 -> LE4F6@42000; tap 43014 -> A4 -> LE4F6@56000;
+  tap 57014 -> A5 (alive 66400, dead by 70000) -> LE4F6. Novel ty==3: 0.
+  Fixed-region census: E251->C3E1/C6B3/C21D/C2A3/C431/D5B2/C26A/C27C/
+  C487/C466/C241/C4BE/C1F9/C3BD/C67F/CD02/C41B/CCE1/C402 + DBC5->DBE1/
+  DC13 (all mined); EBEE->ED0D/EDB1/EE99; F82E->F831/F83E/F850/F85D/
+  F86A/F86F. Exit_tile handlers: 0 fires in fr 11000-12000 (scroll exit).
+- tg22 (t17 slice, 12100w, -r 5, 13.3M edge): transition w11380
+  (sc 0B00->0000, rm/ar 00->01, tm 4B->96); room-1 intro to w11625;
+  death w11630 ($8B=$40, hp 02->00, lives 00); bank-3 death code to
+  w11665; w11670 FULL RE-INIT (hp=$10 lives=02 rm=00 ar=00, NO Start,
+  NO LE4F6 dwell) = game-over LE438-style auto-reload ($76=02 path);
+  w11670-11885 frozen cinema (tm=94/sc=0000 stuck, bank-3 gameplay pcs
+  + bk2 e7fc); LE4F6 spin from w11890 (pc e4f6/e4fa alternating).
+  Edge fr11669: E3DE->C028 E43C->C028 E487->C028 E4CC->F104, then
+  E4CF->F5A2 / E4CC->F104 per-frame. Tap 15014 exits LE4F6 normally.
+- LESSON: death with lives 00 does NOT need Start to reload (lives
+  refill automatically); Start is only needed to EXIT the ensuing
+  LE4F6. 14k tap spacing works because attempts die within ~11-14k.
