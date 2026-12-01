@@ -499,3 +499,32 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
   alive through room-1 intro (hp01 entry is one hit from death -
   prevent the ~fr3000-3500 lives02->01 loss in the 05xx-08xx gauntlet,
   and/or grab Star $81 at sc02AC grounded); (c) then boss/stage-2 mining.
+
+## Re-synced farming: testgame20 tiles the winning program (tgG, 2 room-1 touches)
+
+- Problem: LE4F6-tap restarts (A2+) ran mid-pattern dense inputs at
+  scroll 0 (no approach hold) - desynced, died early, never reached
+  0B00 (tgF: only A1 exited). Fix: testgame20.tape = canonical A1
+  program (t19c walls 425-15014: approach + B-base climb + 21x Up+B
+  from 8213) tiled into 5x 18k blocks, taps at 18000/36000/54000/
+  72000 (boot 200/400 kept in block0). 5464 lines, ends 90000.
+- tgG (t20, 90000w, 893M insns, 8.07M recs, final LE4F6): 0 novel
+  ty==3 (70 distinct vs 193 mined). ZERO pause hits ($1E=00 all 901
+  snaps - 18k spacing works, taps land in LE4F6 every time).
+- Block maxscrolls: b0 0B00 (A1 exit), b1 08DB, b2/b3 0974, b4 0B00
+  (A5 touches 0B00 but DIES on the screen). Two 0B00->0000 events:
+  fr8900 A1 (hp01 lives01, 300:81/303:18, E8A0 exit-tile fire fr8721
+  srcE889 - live exit touch) and fr79100 A5 (hp10 lives00, 300:00 -
+  death-respawn lives01->00 at the exit screen, NO tile fire).
+- Weapons: Star $81 held fr10600-12100 (A1 post-game-over 2nd run
+  grabs it at sc~02AC); Fire Wheel $80 fr76500+ (A5 grabs at ~05AC,
+  carries to 0B00, dies there hp03->00). Up+B economy live whenever
+  armed+grounded; baseline never armed.
+- NEXT: fine autopsy slices (-r 5, ~1min each): (a) Star pickup
+  first-pass vs second-pass state at sc02AC (grounded? $8C? slash
+  timing?) so EVERY first pass grabs it; (b) 0B00-screen death
+  (A5-class: hp03 +Wheel armed dies before tile touch -.*
+  airborne/latched during Up+B windows?); (c) room-1 intro death
+  (A1 hp01 entry = one hit from death). Then testgame21 with
+  targeted tweaks (Star-grab cells, denser sword/Up+B in
+  08xx-0B00 + room-1 intro), still tiled per-18k-block.
