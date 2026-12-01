@@ -138,6 +138,7 @@ int main(int argc, char **argv) {
     printf("tweaks bird=%02X knock=%02X drift=%02X wrap=%02X\n", tw_bird, tw_knock, tw_drift, tw_wrap);
     A=0;X=0;Y=0;S=0xFD;P=0x24;cycles=0;wall_no=0;ppu_frame=1;
     swbank=prg[0]; synced_cyc=0; mcpu_clk=0; ppu_mclk=0; mmc_shift=0; mmc_count=0; mmc_ctrl=0x0C;
+    apu_head=0;
     reg2000=0; pad_pos1=8; pad_pos2=8; strobe=0;
     nmi_armed=1; pad_sample_fn=pad_sample; nmi_fire_fn=b7_entry_F91A;
     nmi_log_fn=nmi_hook;
