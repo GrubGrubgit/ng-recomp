@@ -52,17 +52,17 @@ static void engine_trap(const char *site) {
     longjmp(eng_jb, 1);
 }
 /* Tape as (wall,mask) run list (tracer-style): no wall cap. The old
-   wall-indexed tape_pad[8192] silently returned 0 past wall 8191, which ate
+   wall-indexed tape_pad[65536] silently returned 0 past wall 8191, which ate
    all inputs on long runs (e.g. the 34200 Start). */
 static int tape_n;
-static int tape_fr[8192];
-static uint8_t tape_mk[8192];
+static int tape_fr[65536];
+static uint8_t tape_mk[65536];
 static void load_tape(const char *path) {
     FILE *f = fopen(path, "r");
     if (!f) { printf("no tape %s\n", path); exit(2); }
     int fr; unsigned mk;
     tape_n = 0;
-    while (tape_n < 8192 && fscanf(f, "%d %x", &fr, &mk) == 2) {
+    while (tape_n < 65536 && fscanf(f, "%d %x", &fr, &mk) == 2) {
         tape_fr[tape_n] = fr; tape_mk[tape_n] = (uint8_t)mk; tape_n++;
     }
     fclose(f);

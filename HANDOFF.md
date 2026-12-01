@@ -553,3 +553,24 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
   late gauntlet + pre-exit; inert when unarmed, screen-clearing when
   armed+grounded). Watch $64 -5 steps, first-pass arms, hp/lives at
   0B00, room-1 entries. Full 90k (tgJ) for direct tgG comparison.
+
+## Tape-cap truncation + 85 weapon + ninpo shelved (tgJ/tgK)
+- INFRA BUG (fixed): ngtrace+engine capped tapes at 8192 entries.
+  t22/t23 pulse tapes have 12513 entries, so entries past 8191
+  (wall 59710) were SILENTLY DROPPED. tgJ walls 59710+ INVALID:
+  A5 0B00 autopsy (frozen 80-hold), FFFF wrap, 72000-tap-eaten.
+  Rule: wc -l every tape vs cap before launching. Cap now 65536
+  in ngtrace.c + engine_main.c (ng-disasm 1c2298f, pushed).
+- 85 THIRD WEAPON (tgJ, valid region): 00-85 at fr45100 sc05D4
+  while LATCHED (8C=10, same latched-grab pattern as Star). Held
+  to fr46400, lost on death. Actor RAM: NO projectile spawn; only
+  0427 02-08. 64 drops also occur UNARMED and WITHOUT hp change,
+  so 64 is not reliable ninpo-ammo evidence (likely countdown;
+  D66A ticks it down). ED55 path (C9==85, 64-=5, 1A-0600) real in
+  code but never observably fires. NINPO SHELVED.
+- Pulse verdict blocks 0-2: t20 0B00/08DB/0974 vs t22 0888/089C/
+  076F vs t23 0902/07E8/08E0. Holds poison (12w stands eat chip).
+  Pulse grabs lanterns (first-pass Wheels) but swing-lock costs
+  survival. Best program remains t20 clean movement. NEXT (t24):
+  t20 + pulse ONLY in pickup windows body-abs 1500-2100 (Star)
+  + 4500-5600 (Wheel), per block. About 7200 entries. tgL 90k.
