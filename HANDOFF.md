@@ -596,3 +596,27 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
   life loss (lives02 entries); promote winners to 90k. (2) room-1
   intro autopsy + tactics once lives02 entries exist. (3) hp
   refill routing (03-0C refill seen - food at fixed scrolls?).
+
+## ROOM-1 EXIT: stage-1-1 fully mapped (tgR, t30 27k blocks)
+- t30 = t26-program re-tiled 3x27k (taps 27k/54k/81k) for deep
+  room-1 time (18k/attempt vs 9k). tgR 90k: b0 exit@8800 r1max
+  078B; b1 exit@33600 r1max 06CB; b2 DOUBLE-TOUCH: death at
+  r1-0B00 respawn at checkpoint 0087, re-touch 0B00@65100, CLEAN
+  TRANSITION @65400 (0000/tm96/6D=01/6E=01/300:81). 0 novel
+  ty==3 (70 distinct) - exit path uses mined code only.
+- Post-exit: new area loads, hp01 dies in its intro (~65500),
+  game over (lives00) -> auto-reload lives02 -> LE4F6 to tap.
+  Room-1 tail enemies: kinds 04/05/13/5C @0A13 (handlers mined).
+  Enter the r1-exit with lives01+ and the run continues into
+  the next area (boss/stage-2 mining). That is THE target.
+- CORRECTED MODEL: frozen lives02/hp10/tm-frozen parks (s3 0A89,
+  tgO 078B) are LE4F6 waits, NOT hangs. Hangs = 150-190w live
+  treadmills only. Checkpoints are progressive (0087/078B/0A89).
+- Room-0 death1 verdict (10 variants): STRUCTURAL. s-family +
+  t27/t28/t29a-e all fail to save the life; zone tweaks move it
+  +-300w max. t26 clean program is the optimum. Intro autopsy:
+  barbarian kind17 spawns 8880, closes 120w, kills hp02@9000;
+  swings whiff (t27 pulse), jump-dodge mistimed (t28 earlier).
+  Intro is a TOLL (pay 1 life, continue hp10 in room 1).
+- NEXT: farm lives01+ room-1 exits (27k blocks; consider 135k
+  runs for more attempts). Then new-area mining on first touch.
