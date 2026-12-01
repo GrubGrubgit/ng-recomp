@@ -103,11 +103,11 @@ walls (room 0 full + room-1 entry), traps=0. Counts below are that run.
 - Pack shape: ngchr.js needs CHR bank roles per area + flicker owner.
   PC-logged MMC census is the next step (one extra column).
 
-### D10. SRAM: near-unused (pack save = freeze, no battery reliance)
+### D10. SRAM: near-unused in ROM; pack save = BM-current exact-state SRAM
 
 - Only CPU 0x7FD6-0x7FFF touched (36 cells, 1-14 hits each over 12k).
-- No file-select/battery system: game-over reloads lives02 + Start-gate.
-- Save slots = BM-style replay/freeze, NOT battery. Confirmed easy.
+- No file-select/battery system in the ROM: game-over reloads lives02 + Start-gate.
+- Save slots = BM-current exact-state system, NOT replay-anchored shell slots: in-engine SRAM (E1-style 8x freeze blobs, SAVE_MAGIC/VERSION, ram/vram/pal/oam/wram8K/apu_ring, sticky across boot, thaw gated on wait-loop) + shell IDB persistence (entrance keys) + optional battery WRAM export (Mesen .sav compatible). BM moved past replay-only to real SRAM + true snapshot; NG follows that path. Confirmed easy (mechanism already proven in BM).
 
 ## 3. Pack module plan (frontend patterns to follow)
 
