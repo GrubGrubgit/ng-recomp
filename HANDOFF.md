@@ -426,3 +426,34 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
   (save the 02->01 @2700 sc0521 and 01->00 @6300 sc0827 lives)
   so room 1 is entered with lives to spare (boss/stage-2 mining).
   tg22r.snap (-r 5) has actor RAM ($0400) for autopsy of both deaths.
+
+## Hang anatomy + Up null-result + kindmap (tg24/tg25, testgame19a)
+
+- Respawn-hang decoded (tg24 -r 5 snaps): death -> checkpoint respawn
+  LATCHED ($8C=$10, e.g. 0521 x80/y61, hp10). Tape has no Up and
+  A+dir re-latches in place -> 150-190w treadmill (sc/tm/x/y frozen,
+  gameplay code cycling), then the game auto-reloads the area via the
+  LE409 tail (edge E41F->E902 once; bin scan: JSR E902 sites are E41F
+  E51A E557 E8BA E8E1 E8F9, so E41F = LE409-tail jsr) to an earlier
+  checkpoint (0521-hang -> sc 0021 tm96; 0827-hang -> sc 0000 tm95),
+  lives/hp untouched. Hangs cost TIME (~190+150w), not lives.
+- testgame19a (t17 + Up OR-ed into walls 2300-2900 cells) to 3200w:
+  BIT-IDENTICAL to control through w3200. Tape-Up is a gameplay no-op
+  here (Up only matters as Up+B ninpo when armed+grounded). Committed
+  as documented null result.
+- Death census room 0: hit ~2552 (hp02->01) + kill ~2642 (hp01->00)
+  in wall zone sc0490-0520; bleed-out over pass B; kill ~6275 sc0820
+  (01->00). Active kinds all mined: boxer-00 (C2A3/C21D/C26A...),
+  kind-03 C3E1, kind-09 C6B3/C67F (heavy), barbarian-23 in room 1
+  (CD02/CCE1). No new targets anywhere (tg23: 0 novel/10.46M).
+- ng-disasm tentries/lc195-kindmap.txt (committed d0b7f4c, pushed):
+  kind->table->routines for kinds 00-49 from ROM bytes at $C195
+  (kind00=C1ED 6 boxer actions ... kind43=leave, 44-49=direct boxer
+  routines). Stub-tail A5 79/09 40 ends kinds 00-16,33 cleanly;
+  other tails unverified except tracer-observed routines (*).
+- NEXT: room-1-with-lives needs preventing 1 of the 2 room-0 deaths.
+  Blind Up does nothing; options are sword-saturation variants in the
+  04xx-052x wall + 06xx-082x zones (12.1k slices ~1min each), or the
+  weapon route: A2 got Star $81 at sc~02AC + ninpo; micro-adjust
+  sc0250-02C0 cells to grab it, then existing Up+B taps clear screens
+  (grounded zones only). 100k reruns are pointless (deterministic).
