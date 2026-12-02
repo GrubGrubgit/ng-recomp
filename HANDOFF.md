@@ -665,3 +665,15 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
 - NEXT HUNT: wall-latch $8C climb physics at fr6842 (A+Right tap wall
   6840 -> latch c0-vs-0c). Repro: slice walls 6750-6900 to a short
   tape and bisect the latch decision (LE C34?/wall-slide reader?).
+
+## More TAS runs + any percent A-B (2026-12-02)
+- Survey NES NG1 movies: 7355M damageless fm2 DONE; 4751M eien86-Scumtron 10:50 any pct bk2, SAME ROM SHA1 as ours, converted; 4812M pacifist 11:16 bk2 same game NOT yet run.
+- REJECTED wrong platform: 3438M Challenger is SMS port, 2889M warpless is PCE, 4823M aiqiyou is Game Gear.
+- bk2 convert: NesHawk Input Log field order U D L R Start Select B A maps to raw bits 10 20 40 80 08 04 02 01, position-verified. tapes/ng_tas_any39k.tape, 39084 fr, 7650 runs, first input wall 6.
+- BLOCKER, not a lift bug: unshifted any pct never starts on EITHER side (engine+tracer agree 6D=00 all 39k) AND Mesen agrees (full run first6D=-1). bk2 Starts at walls 6/14/19; ours eats 6+19, catches only 14, single Start means 0D attract forever. Mesen catches all three in 28 yet also never starts: boot poll phase differs per emulator, same family as FQ 7980 vblank phase. Damageless fm2 pattern 7/15/20 works on ours because FCEUX boot phase matches ours.
+- Mesen damageless-2k also first6D=-1, eats wall 7+20, catches 15: same gate, both movies.
+- SHIFT +1, ng_tas_any39k_p1.tape with Starts at 7/15/20: GAME STARTS, hp 10 lives 02, scroll advances, hp drops 10 to 08, damage taken. Engine+tracer VRAM-bitwise walls 1-2076, FIRST DIFF fr2077, 2-byte seed.
+- fr2077 is a SECOND divergence family: pad path identical both sides, 28 01/01 edge 00 scroll b3/b3, new bytes in 064/065 ninpo/hp, 080+ OAM staging, 200+ OAM/actors during 1-wall Right/Right+B dither mash. Enemy/sprite-collision during B-mash, the damage coverage damageless lacks. Slice totals: compared 2993 vram_bad 924 ram_max 846.
+- LATCH HUNT damageless fr6842 ROOT-CAUSED to pad debounce at fr6841 NMI, tracer -w 0028-002A watch: engine accepted the A+Right tap, 29 edge 81, LEC34 wall-jump, 8C C0. Tracer debounce rejected it, 28 restored to 2A value 02, 29 00. Sides sampled different tape walls at that NMI, cycle-phase under 1 wall at the 81 to 00 boundary. 8C is per-frame recomputed collision from 8F/8E/04/03, not carried latch. 020-02A/0F8-0FA/60F-621 diffs are same-frame fallout. NEXT: cycle audit frame 6840-6841 both sides.
+- Proof bulk gitignored work/tas-ng: pads bins, parity logs, eng_full/tr_full damageless 157M each, eng_p1/tr_p1 shifted 3k slice, mesen json/cjs, w28.log tracer 28 watch. Unshifted any pct snaps deleted after verdict, logs kept.
+- NEXT: full shifted-any run 39k; 4812M pacifist convert+run; cycle audit fr6840-6841; boot-phase alignment, first-NMI wall per platform.
