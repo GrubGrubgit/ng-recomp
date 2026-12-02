@@ -626,3 +626,42 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
 - Census (t20 90k walls, traps=0): 603230 events, maxframe 22 (no silent overflow; ring 256). Voices: full pulse1 (4000-4003), pulse2 (4004-4007), triangle (4008/400A/400B), noise (400C/400D/400E/400F). DMC drums: 4163 triggers, two samples - 4012=F0/4013=10 (addr FC00 len 257, x2875) + 4012=F4/4013=20 (addr FD00 len 513, x1288), rate always 0F, enable 4015=1F. Never written: 4017 (0x), 4011 (0x). 4015 values ever: 00 (init x1), 0F, 1F. Frontend contract: register stream suffices for pulse/tri/noise; DMC drums need PRG sample bytes at bank7 file offsets 0x3C00 (257B) + 0x3D00 (513B) + rate/len from the events.
 - Proof: boot 1 evt (4015=00 init); start tape 222 evts/1507f (title BGM, maxframe 9); t20 12k slice determinism x2 PASS (104549 evts byte-identical); Redux-vs-base attract stream IDENTICAL; start parity vram_bad=0 traps=0, RAM diffs = known signature only (page 6 sound-scratch 88 + page 1 stack 60 + zp transients 31 at worst wall).
 - Unlike FQ/JTS handoffs (silent, APU retrofitted in frontend), NG ships with sound capture + proof in-repo. No frontend/adapter/wasm work in this sub-session (handoff-ready).
+
+## TAS A/B + full VRAM compare (2026-12-02, TASVideos 7355M damageless)
+- Movie: fourli39/Rum Ninja Gaiden USA damageless (FCEUX .fm2 v3, 39437
+  frames, ~10:56). Converted port0 RLDUTSBA -> raw NES pad bytes ->
+  run-list tape tapes/ng_tas_damageless39k.tape (2770 runs, first input
+  wall 7 Start). ROM work/roms-new/ng-usa.nes.
+- Method (FQ bar): dense snaps every wall both sides (eng_dense_tas =
+  combined_run.c with nmi_seen%30->%1; tracer -r SNAP 1), then
+  tools/engine/parity_check.py (engine wall W <-> tracer frame W+1;
+  PASS needs VRAM 0 everywhere).
+- Engine: nmis=39437 wall=39448 traps=0 (full movie, zero traps).
+  Tracer: 367149015 insns, nmis=39426, final PC=$817B/bank=3.
+  compared=39426 walls.
+- VERDICT (FQ-style segments):
+  (a) fr2-6841 VRAM-BITWISE (6839 walls: boot/title/cinema/gameplay,
+  weapon $81/$85 economy live, hp/lives/timer in lockstep).
+  (b) fr6842 FIRST VRAM DIFF (45B, 2nd nametable): wall-latch $8C
+  c0-vs-0c + scroll 2px (ca-vs-c8) two walls after the A+Right climb
+  tap at wall 6840 ($81). Near-miss oscillation (vram back to 0 at
+  fr6850), gap widens (30px by fr6870), different rooms by fr7500
+  ($0303/$0313 diverge). HP/lives/timer stay identical through the
+  break (not a death: position/latch drift avalanche, same family as
+  the documented deterministic-chaos + FQ boxed-Fester drift).
+  (c) Mid-game diverged (vram >1000 typical, ram 400-900).
+  (d) fr~27500+: both sides in game-over LE4F6 park (static VRAM,
+  vram=0 while parked; $63 frozen, scroll frozen).
+  (e) TAS Start edge wall 29411 continues BOTH sides -> fr29500-39426
+  GENUINE RE-SYNC (~10k walls, vram 0-2, hp10/lives02/timer $95->77
+  near-identical to the final wall). A single TAS thus proves both
+  bitwise play AND restart-recovery.
+- Totals: vram_bad=29239/39426, ram_max=903 (@fr27089, diverged-zone
+  checkpoint-respawn region). Pre-divergence ram<=332 (known
+  sound-scratch/stack/OAM signature, same family as start/mash).
+- Proof bulk (gitignored, work/tas-ng/): eng_full.bin (157M),
+  tr_full.snp (157M), tr_full.edge, parity_full.log, ng-tas39k.tape.
+  Dense engine binary eng_dense_tas (gitignored build/eng/).
+- NEXT HUNT: wall-latch $8C climb physics at fr6842 (A+Right tap wall
+  6840 -> latch c0-vs-0c). Repro: slice walls 6750-6900 to a short
+  tape and bisect the latch decision (LE C34?/wall-slide reader?).
