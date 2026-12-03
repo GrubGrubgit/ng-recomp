@@ -1132,3 +1132,15 @@ testgame87/88 (jump-over, dense slash), testgame89/90 (timed jump-over),
 testgame91 (climb), testgame92 (subweapon), sweep_i15/16/18/19/20/22/23
 (backup phases near +17/+21: NO lives01 arrivals; g17/h21 stand alone).
 Runs dir pruned 313M->70M (kept v41/41m/42/42m/48/54/74-92, t26a, tgr).
+
+## 2026-12-03 - wasm-vs-native parity CLOSED (FQ verify-fq-a pattern, ALL-GREEN)
+- Harness frontend/tools/verify-ng-parity.mjs (committed 75beef9): boot determinism x2,
+  ng_start.tape 660f trap-free, native rebuilt from live TU (mkpilot recipe) in scratch,
+  4160B snaps aligned by NMI ordinal, bar vram 0 + ram 0, video PNG. ALL-GREEN.
+- Fix (committed f54d206): native dump_snap wrote live post-NMI ram; wasm ng_snap dumps
+  presnap2 (wall-start). Now both dump presnap2 (same harness point, FQ convention).
+- Alignment MUST be by NMI ordinal, not trailer wall no: boot walls 5-6 fire no NMI on
+  native (PPU-setup window, NMI disabled per game intent) while wasm fires spuriously,
+  offsetting all wall labels by 2 permanently (states otherwise in lockstep, proven by
+  presnap2-hash chains). FR-aligned compare showed phantom 4-6B audio/counter diffs.
+- OPEN (correctness vs HW): adjudicate boot-window NMI gating on accurate core (Mesen leg).
