@@ -215,8 +215,12 @@ static uint8_t RD(uint16_t a) { sync_dots();
                         /* NOTE: no vblank clear on read (unlike HW). bit6 is sprite0 hit,
                            timed mid-frame when rendering is on (persists thru vblank,
                            cleared at frame wrap). F5A2/L8250/L8255 spin on bit6;
-                           both sides must stay identical. Full OAM sprite0 is future
-                           work; this unblocks E902/F653 past F5A2. */
+                           both sides must stay identical. SPRITE0_CYCLE is a tuned
+                           constant (6200 = HUD-gap split for stage 1-1). An OAM0-y
+                           dynamic variant was tried and reverted: it fired at scan
+                           ~38 and ate HUD text rows, so the real HW hit must come
+                           from pixel overlap later than the oy-derived scan;
+                           pixel-accurate overlap is future work. */
             ppu_openbus = (uint8_t)((ppu_openbus & 0x1F) | (v & 0xE0));
             return (uint8_t)(v | (ppu_openbus & 0x1F));
         }

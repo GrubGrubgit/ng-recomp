@@ -890,3 +890,34 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
 - Mesen ground truth: work/tas-ng/mesen-stage-{3100,5000,7000,8999}.rgba
   + mesen-ng-stage.cjs (same skip inputs). mesen2 (damageless TAS pads)
   still cinemas, not useful for gameplay.
+
+## Spike-frame paradox CLOSED (2026-12-03, exhaustive measurement)
+
+- The "260-292 WRs vs 12 ring pushes" numbers from the raster era do NOT
+  reproduce on the current build. tools/ng-evmax.mjs (committed) tracks
+  per-frame ring head / overflow / total-growth over the full K=9000 skip
+  tape: maxLast=25 at f=844, maxOvf=0, maxGrow=25, total=103721 over
+  renders=9000 (~11.5/frame incl. boot/cinema), steady-state 11-14,
+  196 frames with last 17-25 (boot f=4, START taps, cinema f~844-863).
+  Ring (256 entries) has 10x headroom; ovf=0 everywhere; dbg counters
+  (w2000/w2001/w2005/mmc) reconcile exactly with ring contents
+  (mmc commits for PRG-bank reg 3 don't push, hence mmc count > pushes).
+  Earlier numbers were an artifact of pre-raster2/3 ring semantics.
+- tools/ng-oamdump.mjs (committed): OAM0 across boot/title/cinema/stage.
+  Stage 1-1: oy=0x26 tile=0x00 attr=0x20 ox=0xA0 (8x16 per r2000=0xD6),
+  i.e. sprite rows 39-54. Boot: oy=0x0F; title: oy=0x80.
+
+## Sprite0 dynamic experiment TRIED AND REVERTED (2026-12-03)
+
+- Tried hit cycle derived from OAM0 y: hit=((oy+2)*341)/3 with fallback
+  to SPRITE0_CYCLE when oy>=0xEF. Stage split moved s53-55 -> s39 and ate
+  the bottom HUD text rows (rows 40-54 showed playfield; verified by row
+  profile + frame view). Reverted to fixed SPRITE0_CYCLE=6200; rebuilt
+  ng.wasm is byte-identical to the mirrored 1ec7c76c build (no re-mirror).
+- Lesson: the real HW hit must come from pixel overlap later than the
+  oy-derived scan (sprite tile transparency / BG transparency in the gap
+  rows), i.e. an oy-only model fires early. Pixel-accurate overlap (OAM0
+  pixels vs opaque BG per row) remains future work; per-stage tuned
+  constants are the pragmatic path (current 6200 = stage-1-1 gap 48-55).
+- OAM0 is never hidden (oy>=0xEF) in any sampled spinning scene, so the
+  fallback never triggered; boot/title/cinema stayed trap-free throughout.
