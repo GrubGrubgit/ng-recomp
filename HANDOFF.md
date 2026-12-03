@@ -847,3 +847,46 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
   No new code surface; banks 0-2 still data-only. Stage-2 mining still
   blocked on an engine room-1 exit (needs faster room-0 program / tool-assisted
   survival). t20 base 90k + t30 base/redux 90k (prior) stand.
+
+## Raster + sprite0 + musttail appendix (2026-12-03, uncommitted at time of writing)
+
+- musttail stack fix (lift.py, 10 noreturn sites): wasm return_calls
+  534->1216; ng-bracket/ng-skip 9000 trap-free; boot67/start1507/
+  testgame6000 base+redux traps=0; base-vs-Redux first diff still wall
+  930 (169/200 differ, stack-led phenomenon preserved). Banks 3-7
+  regenerated (addrmap 1145/1145). Native eng run rebuilt from same
+  runtime.h (clean rebuild 07:24 verified byte-fresh).
+- PPU raster: per-frame census ($2000x3, $2001x1, $2005x4, MMCx12 on the
+  skip tape) -> render-owned event ring (wall,scan)-tagged in runtime.h,
+  replay in ng_api.c replay_ppu(): rows see base + events with scan<y;
+  older-wall -> all rows, same-wall -> rows below scan, future-wall ->
+  skip; vblank-setup (scan 241+) never touches visible rows. Ring
+  steady-state 12 events/frame, ovf=0; renders==frames exactly.
+- ORANGE-BAND root cause: $2002 sprite0-hit shim fired at fixed
+  SPRITE0_CYCLE=12000 (scan ~104) but the stage 1-1 status-bar split is
+  at scan ~53-55 (black gap rows 48-55, city from 56). Game spun on
+  bit6 until the fake hit, splitting 50 rows late -> rows 56-103 showed
+  HUD nametable (orange text tiles). Fix: SPRITE0_CYCLE 12000->6200
+  (poll at scan ~53, split writes at s53-55). Verified vs Mesen
+  (same skip inputs): HUD rows 0-55 identical; playfield shifted exactly
+  8 rows (1 tile) = scroll/camera timing difference (jump-phase), not
+  rendering: Mesen-row-y vs ours-row-y+8 avg pixel diff 70 vs 199
+  unshifted. Score/TIMER/P match at f=3100 (000000/130/P-02 both);
+  at f=8999 states diverge slightly (ours 000000/090/P-01 vs Mesen
+  000400/113/P-00) = engine-vs-HW timing, same family as wall-930.
+- Leftover paradox (open): steady-state ~12 WR/frame ~= 12 pushes, but
+  two sampled frames (evprobe2 f=3100/8999, K=5000 tape) showed ~260 WR
+  with only 12 ring pushes, ovf=0. Sampling-tape difference explains
+  part (K=5000 vs K=9000 tapes diverge after f=5000; f=3100 sits in a
+  stage-load PPU spike) but spike-frame 260->12 accounting is still
+  unexplained. Static analysis exhausted (single WR def, single
+  guard, no double render, vendor runtime.h byte-fresh, clean rebuild).
+  Fine-sampling f=3050..3150 (evprobe3 every 500) is the next probe.
+- Proper fix (future): real sprite0-hit emulation (OAM0 + BG overlap)
+  instead of the fixed SPRITE0_CYCLE; current value is tuned for
+  stage 1-1 (gap rows 48-55). Other stages/cinemas may need their own
+  timing; boot/title/cinema verified trap-free with 6200 (bracket 9000,
+  careful 12000, verifies ALL-GREEN).
+- Mesen ground truth: work/tas-ng/mesen-stage-{3100,5000,7000,8999}.rgba
+  + mesen-ng-stage.cjs (same skip inputs). mesen2 (damageless TAS pads)
+  still cinemas, not useful for gameplay.

@@ -33,7 +33,7 @@ void (*nmi_log_fn)(const char *, uint64_t);
 int (*uw_local_fn)(const char *, const char *, const char *);
 #define CYCLES_PER_FRAME 29781
 #define VBLANK_START (29781 - 2273)
-#define SPRITE0_CYCLE 12000
+#define SPRITE0_CYCLE 6200
 int mmc_shift = 0, mmc_count = 0;
 uint8_t mmc_ctrl = 0x0C;
 uint8_t vram[0x800];
@@ -53,13 +53,47 @@ int apu_head;
 uint8_t reg2001;
 uint8_t ppu_openbus;
 uint8_t pad_latch1, pad_latch2;
-
 static inline void setZN(uint8_t v) {
     P = (uint8_t)((P & 0x7D) | (v == 0 ? 0x02 : 0) | (v & 0x80));
 }
 static uint64_t wall_no = 0;
 static uint64_t pad_wall = 0;
 static uint64_t vbl_ack_wall = (uint64_t)-1; static uint64_t ppu_mclk = 0; static uint64_t mcpu_clk = 108; static uint64_t synced_cyc = 9; static int ppu_scan = -1; static int ppu_dot = 340; static uint32_t ppu_frame = 1; static uint8_t vblank_on = 0; static uint8_t cpu_nmi = 0; static uint8_t cpu_nmi_prev = 0; static uint8_t need_nmi = 0; static uint8_t vbl_prev = 0; static uint8_t frame_pad = 0; static uint8_t presnap2_ram[2048]; static uint64_t presnap2_cyc; static uint8_t presnap2_S, presnap2_P, presnap2_A, presnap2_X, presnap2_Y; static uint16_t presnap2_pc; static uint64_t presnap2_wall = (uint64_t)-1; static int presnap2_scan, presnap2_dot; static uint8_t presnap2_vbl; static uint8_t polled_pad = 0; static uint8_t nmi_pad_frozen = 0; static uint64_t last_poll_cyc = 9; static uint64_t max_poll_gap = 0; static const char *max_gap_site = "none"; static uint64_t max_gap_wall = 0; static uint64_t max_gap_cyc = 0;
+/* ---- per-scanline PPU event ring (mid-frame raster splits) ----
+   WR() logs $2000/$2001/$2005 + MMC commits with the scanline derived
+   from cycles (lifted code only runs sync_dots, never ppu_step, so
+   ppu_scan is frozen at -1). scan = floor(fc*3/341)-1: 1 CPU cycle =
+   3 PPU dots, 341 dots/scanline, pre-render scan -1 first.
+   VBLANK_START (27508) <-> scan 241, consistent with vblank_on. */
+#define PPU_EV_MAX 256
+typedef struct { uint8_t kind; uint8_t a; uint8_t b; int16_t scan; uint32_t wall; } PpuEv;
+PpuEv ppu_ev[PPU_EV_MAX];
+unsigned ppu_ev_head = 0;
+unsigned ppu_ev_ovf = 0;
+unsigned ppu_ev_last = 0;
+unsigned ppu_ev_total = 0;
+unsigned ppu_ev_renders = 0;
+uint8_t b_reg2000 = 0, b_reg2001 = 0, b_scx = 0, b_scy = 0;
+uint8_t b_chr0 = 0, b_chr1 = 0, b_ctrl = 0x0C;
+static inline int ppu_ev_scan(void) {
+    uint64_t fc = cycles % (uint64_t)CYCLES_PER_FRAME;
+    long s = (long)((fc * 3u) / 341u) - 1L;
+    if (s < -1L) s = -1L;
+    if (s > 260L) s = 260L;
+    return (int)s;
+}
+static inline void ppu_ev_push(uint8_t kind, uint8_t a, uint8_t b) {
+    unsigned i = ppu_ev_head;
+    if (i < (unsigned)PPU_EV_MAX) {
+        ppu_ev[i].kind = kind; ppu_ev[i].a = a; ppu_ev[i].b = b;
+        ppu_ev[i].scan = (int16_t)ppu_ev_scan(); ppu_ev[i].wall = (uint32_t)wall_no; ppu_ev_head = i + 1; ppu_ev_total++;
+    } else ppu_ev_ovf++;
+}
+/* b_* = PPU regs captured at the last render (base for the replay).
+   The ring is owned by replay_ppu(): WR() only appends (wall,scan)-tagged
+   events, never clears -- a wrap-triggered clear would destroy the visible
+   splits whenever the NMI handler crosses the wall boundary (it does). */
+static inline void ppu_ev_reset(void) { ppu_ev_head = 0; }
 static inline int in_vblank_raw(void) {
     return (cycles % CYCLES_PER_FRAME) >= (uint64_t)VBLANK_START;
 }
@@ -224,21 +258,25 @@ static uint8_t RD(uint16_t a) { sync_dots();
     if (a < 0x8000) return sram[a - 0x6000];
     return 0;
 }
+uint32_t dbg_ppu_w2000 = 0;
+uint32_t dbg_ppu_w2001 = 0;
+uint32_t dbg_ppu_w2005 = 0;
+uint32_t dbg_mmc_commit = 0;
 static void WR(uint16_t a, uint8_t v) { sync_dots();
     if (a < 0x2000) { ram[a & 0x7FF] = v; return; }
     if (a < 0x4000) {
         int r = a & 7;
         ppu_openbus = v;
         if (r == 0) {
-            reg2000 = v;
+            reg2000 = v; dbg_ppu_w2000++; ppu_ev_push(0, v, 0);
             /* edge-gated NMI (tracer rule) needs no suppress on clear */
             /* NOTE: no mid-vblank re-enable fire (unlike HW): the tracer only
                fires on the vblank-entry edge. Keep both sides identical. */
         }
-        else if (r == 1) reg2001 = v;
+        else if (r == 1) { reg2001 = v; dbg_ppu_w2001++; ppu_ev_push(1, v, 0); }
         else if (r == 3) oam_addr = v;
         else if (r == 4) oam[oam_addr++] = v;
-        else if (r == 5) { if (!sc_latch) scx = v; else scy = v; sc_latch ^= 1; }
+        else if (r == 5) { if (!sc_latch) scx = v; else scy = v; sc_latch ^= 1; dbg_ppu_w2005++; ppu_ev_push(2, scx, scy); }
         else if (r == 6) { if (!ppu_latch) ppu_addr = (uint16_t)((uint16_t)v << 8) | (ppu_addr & 0xFF); else ppu_addr = (uint16_t)(ppu_addr & 0xFF00) | v; ppu_latch ^= 1; }
         else if (r == 7) { ppu_memwrite(ppu_addr, v); ppu_addr += (reg2000 & 4) ? 32 : 1; }
         return;
@@ -273,12 +311,13 @@ static void WR(uint16_t a, uint8_t v) { sync_dots();
     mmc_shift = ((v & 1) << 4) | (mmc_shift >> 1);
     if (++mmc_count == 5) {
         int reg = (a >> 13) & 3;
-        if (reg == 0) mmc_ctrl = (uint8_t)(mmc_shift & 0x1F);
-        else if (reg == 1) chr0 = (uint8_t)(mmc_shift & 0x1F);
-        else if (reg == 2) chr1 = (uint8_t)(mmc_shift & 0x1F);
+        if (reg == 0) { mmc_ctrl = (uint8_t)(mmc_shift & 0x1F); ppu_ev_push(5, mmc_ctrl, 0); }
+        else if (reg == 1) { chr0 = (uint8_t)(mmc_shift & 0x1F); ppu_ev_push(3, chr0, 0); }
+        else if (reg == 2) { chr1 = (uint8_t)(mmc_shift & 0x1F); ppu_ev_push(4, chr1, 0); }
         else if (reg == 3) swbank = prg[mmc_shift & 7];
         mmc_count = 0;
         mmc_shift = 0;
+        dbg_mmc_commit++;
     }
     return;
 }

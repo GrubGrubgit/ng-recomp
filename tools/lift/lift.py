@@ -370,7 +370,16 @@ def xresolve(lbl, allow_win=False):
 KILGAP = set(['$02','$12','$22','$32','$42','$52','$62','$72','$92','$B2','$D2','$F2','$27'])
 DOPGAP = set(['$14','$34'])
 DOP2GAP = set(['$80','$82','$89','$C2','$E2'])
-TRAMPOLINE_TAILCALLS = set([(4, 0x8312), (5, 0x80A8), (6, 0x818E)])  # consuming trampolines: PLA/PLA eats return as data ptr + JMP-ind; every jsr to one is a noreturn tailcall
+TRAMPOLINE_TAILCALLS = set([(4, 0x8312), (5, 0x80A8), (6, 0x818E)])
+# All cross-function `F(); return;` emissions below are noreturn continuations
+# by construction (6502 JMP / branch-to-entry / consuming-trampoline tailcall).
+# Force real tail calls so the C stack stays flat: plain `F(); return;` relies
+# on the backend TCO heuristic, which clang declines on this TU (verified:
+# bank-3 8062->809C stays a plain call at -O1 and -O2, and the wasm build
+# dies with stack overflow ~5000 walls in). musttail fails loudly if ever
+# invalid. JSR fallthrough sites (call + continue) are deliberately untouched.
+def _tail(callee):
+    return '__attribute__((musttail)) return %s();' % callee  # consuming trampolines: PLA/PLA eats return as data ptr + JMP-ind; every jsr to one is a noreturn tailcall
 # TWEAK-FLAGS: (bank, pc) of redux-tuned immediates -> (op, runtime global, base value).
 # E1A2/EEF4 are LDA #imm (operands E1A3/EEF5); E3D7 is LDX #imm (operand E3D8).
 TWEAK_IMM = {(7, 0xE1A2): ('lda', 'tw_knock', '0x01'), (7, 0xEEF4): ('lda', 'tw_drift', '0x00'), (7, 0xE3D7): ('ldx', 'tw_wrap', '0x10')}
@@ -567,7 +576,7 @@ for raw in lines:
         if _gk == 'kil':
             _kn2 = '%s_KIL' % cur
             assert _kn2 in kilset, 'kil stub not predeclared: ' + _kn2
-            out.append('{ %s_%s(); return; }' % (bank, _kn2))
+            out.append('{ ' + _tail('%s_%s' % (bank, _kn2)) + ' }')
             last_op = 'jmp'
             cur_addr += _gn
             _dead = True
@@ -773,7 +782,7 @@ for raw in lines:
         _tcyc = 'cycles += %d;' % (1 + _px)
         _xr = xresolve(arg)
         if _xr is not None:
-            out.append('if (%s) { %s b%d_%s(); return; }' % (cond, _tcyc, _xr[0], _xr[1]))
+            out.append(('if (%s) { %s ' + _tail('b%d_%s' % (_xr[0], _xr[1])) + ' }') % (cond, _tcyc))
         elif arg == cur:
             try:
                 _npc_branch_top = labnum(cur)
@@ -783,7 +792,7 @@ for raw in lines:
                 out.append('nmi_pc = 0x%04X;' % _npc_branch_top)
             out.append('if (%s) { %s nmi_poll("%s_%s"); goto %s_%s_top; }' % (cond, _tcyc, bank, cur, bank, cur))
         elif arg in entries or arg in stubset:
-            out.append('if (%s) { %s %s_%s(); return; }' % (cond, _tcyc, bank, arg))
+            out.append(('if (%s) { %s ' + _tail('%s_%s' % (bank, arg)) + ' }') % (cond, _tcyc))
         else:
             assert arg in all_labels, 'branch target outside lifted regions: ' + arg
             try:
@@ -819,7 +828,7 @@ for raw in lines:
             out.append('nmi_pc = _t;')
             out.append('switch (_t) {')
             for (_dtb, _dt) in _dtgts:
-                out.append('case 0x%04X: %s(); return;' % (_dt, vectgt(_dtb, _dt)))
+                out.append(('case 0x%04X: ' + _tail(vectgt(_dtb, _dt))) % _dt)
             out.append('default: __builtin_trap();')
             out.append('} }')
             out.append('nmi_poll("%s");' % _caller)
@@ -849,7 +858,7 @@ for raw in lines:
             out.append('nmi_poll("%s");' % _caller)
             out.append(_jsrcyc)
             for _l in _jsrpush: out.append(_l)
-            out.append(_callee + '(); return;')
+            out.append(_tail(_callee))
             last_op = 'jmp'
             if cur_addr is not None:
                 try:
@@ -909,7 +918,7 @@ for raw in lines:
         assert arg.endswith(')'), 'bad jmp indirect: ' + arg
         out.append('nmi_poll("%s_%s");' % (bank, cur))
         out.append('cycles += 5;')
-        out.append('%s(); return;' % vecfn(int(base_of(arg[1:-1].strip()), 16)))
+        out.append(_tail(vecfn(int(base_of(arg[1:-1].strip()), 16))))
     elif op == 'jmp':
         assert arg and arg[0] not in ('$', '#', '('), 'jmp needs a plain label target: ' + arg
         _xr = xresolve(arg, allow_win=True)
@@ -917,9 +926,9 @@ for raw in lines:
             out.append('nmi_poll("%s_%s");' % (bank, cur))
             out.append('cycles += 3;')
             if _xr[0] == 'win':
-                out.append('win_L%04X(); return;' % _xr[1])
+                out.append(_tail('win_L%04X' % _xr[1]))
             else:
-                out.append('b%d_%s(); return;' % (_xr[0], _xr[1]))
+                out.append(_tail('b%d_%s' % (_xr[0], _xr[1])))
         elif arg == cur:
             out.append('nmi_poll("%s_%s");' % (bank, cur))
             out.append('cycles += 3;')
@@ -927,7 +936,7 @@ for raw in lines:
         elif arg in entries or arg in stubset:
             out.append('nmi_poll("%s_%s");' % (bank, cur))
             out.append('cycles += 3;')
-            out.append('%s_%s(); return;' % (bank, arg))
+            out.append(_tail('%s_%s' % (bank, arg)))
         else:
             assert arg in all_labels, 'jmp target outside lifted regions: ' + arg
             out.append('nmi_poll("%s_%s");' % (bank, cur))
@@ -1022,7 +1031,7 @@ for _wa in sorted(winrefs):
     out.append('uint8_t _wb = (uint8_t)((swbank - prg[0]) >> 14);')
     out.append('switch (_wb) {')
     for (_tbb, _tnn) in sorted((b, n) for ((aa, b), n) in amap.items() if aa == _wa):
-        out.append('case 0x%X: b%d_%s(); return;' % (_tbb, _tbb, _tnn))
+        out.append(('case 0x%X: ' + _tail('b%d_%s' % (_tbb, _tnn))) % _tbb)
     out.append('default: __builtin_trap();')
     out.append('}')
     out.append('}')
