@@ -677,3 +677,70 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
 - LATCH HUNT damageless fr6842 ROOT-CAUSED to pad debounce at fr6841 NMI, tracer -w 0028-002A watch: engine accepted the A+Right tap, 29 edge 81, LEC34 wall-jump, 8C C0. Tracer debounce rejected it, 28 restored to 2A value 02, 29 00. Sides sampled different tape walls at that NMI, cycle-phase under 1 wall at the 81 to 00 boundary. 8C is per-frame recomputed collision from 8F/8E/04/03, not carried latch. 020-02A/0F8-0FA/60F-621 diffs are same-frame fallout. NEXT: cycle audit frame 6840-6841 both sides.
 - Proof bulk gitignored work/tas-ng: pads bins, parity logs, eng_full/tr_full damageless 157M each, eng_p1/tr_p1 shifted 3k slice, mesen json/cjs, w28.log tracer 28 watch. Unshifted any pct snaps deleted after verdict, logs kept.
 - NEXT: full shifted-any run 39k; 4812M pacifist convert+run; cycle audit fr6840-6841; boot-phase alignment, first-NMI wall per platform.
+
+## Full shifted-any pct 39k verdict (2026-12-02, p1 tape)
+- Engine: nmis=39084 wall=39096 traps=0. Tracer: 373M insns nmis=39075.
+  Parity: compared=39072 vram_bad=37003 ram_max=987(@fr29303) FAIL.
+- VRAM-clean walls 2-2076 (2069 clean). FIRST DIFF fr2077 vram=2,
+  then 3-47B through 2090s, never re-syncs (all 5k blocks 5000-39084
+  fully bad, late vram 929-1506 typical). Unlike damageless (re-sync
+  via game-over park + TAS continue), any pct stays diverged to end.
+- Autopsy: fr2076 vram=0 but RAM already differs (hp 0f/0e, ninpo
+  0f/14, 29 0c/00, scroll identical 0ab2). fr2077 pad identical
+  (28 01/01), scroll identical 0ab3, hp/ninpo differ. fr2078 scroll
+  parts 1px (0ab5 vs 0ab4). By fr2500 different rooms (scroll
+  0000 vs 0afb, 6D 01 vs 00, timer 96 vs 72). fr5000+: areas/lives/
+  weapons all differ (6D 02 vs 00 etc). Root: enemy/sprite-collision
+  during Right/Right+B dither mash (tape b0/80 alternation at scroll
+  0ab2) - 1 HP + lantern pickup difference avalanches. This is the
+  damage/death coverage damageless lacks.
+- Proof: parity_anyfull.log kept; full snaps deleted after verdict
+  (space; unshifted precedent). 3k slice snaps kept (eng_p1/tr_p1).
+
+## Pacifist 4812M convert + A-B (2026-12-02)
+- Movie: 4812M pacifist 11:16 bk2, SAME ROM SHA1 as ours. Converted
+  same map (U D L R Start Select B A -> 10 20 40 80 08 04 02 01),
+  verified against any pct converter (reproduces ng_tas_any39k.tape
+  byte-exact, diff 0). 40680 fr, 4631 runs. Tapes ng_tas_pac39k.tape
+  (unshifted) + ng_tas_pac39k_p1.tape (shift +1, Starts 7/15/20).
+- p1 3k slice: engine nmis=3000 wall=3007 traps=0 (gameplay, b7_LF104).
+  Tracer nmis=2993. Parity compared=2993 vram_bad=1521 FAIL.
+  VRAM-clean to fr1446, FIRST DIFF fr1447 vram=32, intermittent 1B
+  diffs 1450-1459 (same 2nd family: hp 0f/0e, scroll 0725/071d),
+  by fr2000 rooms differ (0a35 vs 07bb), fr2702 areas differ (6D 01
+  vs 00). Same damage-coverage family as any pct, earlier (1447).
+- p1 FULL: engine nmis=40680 wall=40690 traps=0. Tracer 375M insns
+  nmis=40672. Parity compared=40670 vram_bad=39198 ram_max=1013
+  (@fr8516) FAIL. Clean 1472 walls to fr1446, first diff fr1447,
+  never re-syncs (all blocks 5000+ fully bad). Proof: parity_pacfull.log
+  kept; full snaps deleted after verdict (space).
+
+## Cycle audit fr6840-6841 damageless latch (2026-12-02, ROOT-CAUSED)
+- Engine CYCAUDIT (custom cyc_dbg, damageless tape to 6850):
+  fr6840 wall6841 cyc=203733882 pad=00 28=81 29=81 (accepted edge).
+  Wall-to-wall ~30763 cyc. Tracer E819 polls cyc 203731515-906
+  (~2367 earlier, same wall, intra-NMI offset).
+- Debounce (bank7 F9CE-F9E0): first E819 poll -> 21, second E819
+  poll -> A, CMP 21. Equal -> LF9E0 accept (edge calc). Differ ->
+  28=2A restore, LF9E0 with A=2A (29=0, reject).
+- wall_no is cycles-derived (cycles/CYCLES_PER_FRAME) and advances
+  mid-NMI via sync_dots on every RD/WR. E819 reads live pad_sample
+  (wall_no), so the two polls can straddle a tape boundary: first
+  sees wall 6840 (81), second sees wall 6841 (00) -> mismatch ->
+  restore 28=2A=02 reject (tracer). Engine advances the wall at a
+  different intra-NMI point (both polls see 81 -> accept). <1 wall
+  phase at the 81->00 boundary. Fix direction (maintainer call):
+  sample pad once per NMI (frame_pad) or advance wall only at NMI
+  boundaries. No lift change made; debug binary deleted after.
+
+## Boot-phase alignment (2026-12-02)
+- Ours first-polled NMI wall ~7: damageless fm2 Starts 7/15/20 work;
+  any pct bk2 Starts 6/14/19 unshifted eats 6+19 (catches only 14)
+  -> single Start = 0D attract forever; +1 shift (7/15/20) enters game.
+- Mesen: any pct unshifted catches 6/14/19 in 28 yet first6D=-1
+  (never starts); damageless-2k catches 7/15/20 yet first6D=-1.
+  Boot poll phase differs per emulator (same family as FQ 7980
+  vblank phase). Rule: shift bk2-derived tapes so Starts land on
+  7/15/20 for our engine; Mesen needs its own alignment (not lifted).
+- NEXT: maintainer decides lift pad-sampling fix; longer-term
+  per-movie shift doc lives here.
