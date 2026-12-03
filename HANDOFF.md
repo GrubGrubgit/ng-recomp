@@ -769,3 +769,39 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
 - Tracer edge ground truth (tr_fixed.edge, 2.8M recs: ty1=JSR ty2=JMP ty3=JMP-ind ty4=RTS-mismatch ty5=RTI-mismatch ty7=NMI): at fr8702 ZERO 0x82D6->0x837A JSRs and ZERO 0x8388 JMP-ind fires; at fr8703 (the same physical NMI: engine wall W <-> tracer fr W+1) EIGHT 0x82D6->0x837A with 0x8388 dispatches to 83cb x2 / 83e6 / 84c3 / 84d7 x3 / 8500 and ty4 unwind landings 83e6->82d9 x2 / 83fa->82d9 / 84d7->82d9 / 84f2->8071 x3. So BOTH sides unwind through the $00F6 sound-slot fan at this NMI (engine 3 unwinds -> +6 at wall 8702; tracer 4+ unwinds at fr8703) - the counts differ because the slot RAM state ($0606/$F3/$F4/$0600s/$F0s) already differs (ram~280 throughout, same known sound/slot-scheduling phase family as $0606/$031D).
 - The unwind idiom itself is CORRECTLY modeled (no lift bug): b3_L82CD JSRs win_L837A (push-2/call/S+=2); win_L837A -> b3_entry_837A -> JMP ($00F6) -> target (e.g. b3_entry_84D7: LDA/AND/STA/XA/WRs then PLA/PLA/RTS at 84EF/84F0/84F1). HW RTS lands at 0x82D9 (tracer ty4 *->82d9 landings by the hundreds, same sites both variants since 11-30) and lift C control continues at 0x82D9; HW S after RTS = s+2 and lift S after S+=2 = s+2 (identical). Each unwinding slot adds a correct +2; 3 such slots = the observed +6 on BOTH sides (given their slot states). The VRAM divergence is therefore NOT a codegen bug but the known RAM-phase family avalanching: slot-phase RAM differs -> different unwind counts at the death/reload NMI -> LE409 loop X corrupted on the side that unwinds while main holds a live PHA (BE->03, 186 iterations skipped, early E902 reload, 191-wall lead, first VRAM diff fr8708). Same family as any%/pacifist 2nd divergences (enemy/sprite-collision during mash) and the FQ boxed-Fester drift: deterministic chaos from sub-wall phase, not emulation error.
 - Verdict: Hunt #2 CLOSED with no code change (matches the 11-30 S-drift verdict: absolute S not comparable, unwind idiom exact). Cycle-exact slot timing would be needed to keep slots bit-identical for 39k walls - explicitly out of scope (same standing rule as $0606/$031D sound scheduling). Debug builds/scripts (wdbg3 + all-win instrumentation, wdbg/wdbg2, aut_/vitals_/scan/dump, w28/w63, rt.bak, build logs) deleted same session; session-home eng_snap.bin deleted. Storage: work/tas-ng 787M -> 408M, PROJ 892M, /data 8.1G avail.
+
+## Frontend data-table + DMC round (2026-12-03, engine untouched)
+- RE.md D1 corrected: bytes 0x358C-0x3591 (kinds 44-49) are 0xFF = UNUSED
+  (those LC195 entries ARE the boxer action routines, never table-looked-up).
+  Kinds 00-43 deal 01/02/03; bird kind 0x0B = 03 base / 01 redux.
+  ngstats.js + editor + verify updated to match; old D1 line was imprecise.
+- Frontend (device, uncommitted at write time): src/audio/apu.js DMC sample
+  reader (setDmcMemory over fixed 16KB PRG bank $C000-$FFFF, HW-faithful
+  restart-on-enable + loop wrap, dmcFetches/dmcNoMem audit), ApuStream
+  passthrough, worklet dmc message retained across reset, player
+  setDmcMemory + unlock flush, app pushDmcMemory at 5 reset/spawn sites.
+  BM unaffected (never enables DMC); NG drums now render if enabled.
+- Frontend NG damage editor: src/pack/ngstats.js (D1 model) + src/ui/ngeditor.js
+  (50-row table, undo/redo, Save-as-pack single prg overlay, reset) + app.js
+  wiring (getNGMod lazy, openEditorView 3-way, close/click-away/hide lists,
+  fqEnhanceCtn id fix), games.js ng editor:true, index.html ngEditorCtn block.
+- Verifies on device ALL-GREEN: verify-ng-dmc.mjs 12/12 (real-ROM drum peak
+  0.307, exactly 257 fetches, FF delta 64->80, 00 delta 64->48, no-mem silent),
+  verify-ngstats.mjs 14/14 (both ROMs: bird 3/1, 00-43 in 1-3, 44-49 FF,
+  roundtrips), verify-ng-a.mjs ALL-GREEN (no regressions).
+- make-www 0.6.0 + mk-page-zip OK (stage MANIFEST has ngstats/ngeditor hashes).
+- Long engine first-touch runs, all traps=0, no new code surface: testgame boot
+  67 + start 1507 + testgame 6000 (base AND redux), t17 70k, t20 base 90k,
+  t30 base 90k + t30 redux 90k (ALLDONE). Engine t30 redux stays area 6D=00
+  (never reaches room 1 the way the tracer did).
+- Base-vs-Redux acceptance (current surface): testgame 6000 first diff wall 930
+  (dense-equivalent of w966), 169/200 snap walls differ, stack-page-led; tweak
+  sites fire on hits. Banks 0-2 data-only from everything the engine touches.
+- Workspace mirror synced byte-exact (src/bm + root ngEditorCtn); live preview
+  verified (4 games, NG panel switching, v0.6.0 status, zero errors).
+- STALE COPY NOTE: shell copy still says editor covers BM/FQ/JTS (now BM/FQ/JTS/NG).
+  Fix on device with the commit below or next round.
+- NEXT: (1) this round commit+push; (2) slot-region first-divergence compare on
+  eng_fixed/tr_fixed (Hunt #2 follow-up: concrete fix or sensitivity proof);
+  (3) t18 100k first-touch; (4) Mesen NG cross-check; (5) engine room-1 exit
+  still blocked on a faster room-0 program.

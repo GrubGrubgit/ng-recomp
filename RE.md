@@ -20,8 +20,9 @@ walls (room 0 full + room-1 entry), traps=0. Counts below are that run.
 
 ### D1. Enemy damage table: bank0 +0x3560, 50 bytes, kind-indexed
 
-- Bytes 0x3560-0x3591: 01 01 01 01 01 01 02 01 01 01 01 03 ... (50 entries,
-  values 01/02/03); 0x3592+ = ff fill. Exactly 50 = kinds 00-49.
+- Bytes 0x3560-0x3591: kinds 00-43 deal 01/02/03; bytes 0x358C-0x3591
+  (kinds 44-49) read 0xFF = unused (those LC195 entries ARE the boxer
+  action routines, never table-looked-up). Exactly 50 = kinds 00-49.
 - PROOF: Redux bird byte at CPU 0xB56B (= bank off 0x356B, index 0x0B)
   reads 03 base / 01 redux. Barbarian kind 0x17 -> 0x3577 = 02, matches
   the 2-damage room-1 intro kill (hp02 -> dead). Boxer kind00 = 01.
