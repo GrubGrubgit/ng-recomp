@@ -35,9 +35,22 @@ walls (room 0 full + room-1 entry), traps=0. Counts below are that run.
   20 at 0x354F-50; 80 at 0x3552-53; ff ff ff ff at 0x355C-5F.
 - Singleton read addrs in range (12k run): 3530(41) 3533-34 3539 3543
   3560 3563-64 3569 3573. Absolute reads, not indexed sweeps.
-- Hypothesis: per-kind HP and/or behavior flags parallel to D1 (same
-  kind order would put bird HP at 0x353B = 00?). Needs kill-count
-  correlation per kind. DO NOT assume HP yet.
+- CLOSED 2026-12-03: per-kind MAX HP, kind-indexed kinds 00-47
+  (48 bytes; kinds 44-47 = FF unused, never spawn; kinds 48-49 have
+  no entry). Proof: (1) all 17 bank7 spawn sites do A=table[$B530+Y]
+  (Y=kind) -> WR $0490+X (slot HP); (2) sword hits run b7_LDEB3
+  (SBC #$01 on $0490+X, store) with death on borrow (b7_entry_DF3A);
+  (3) b7_entry_D492 tiers behavior/score on HP thresholds 10/5;
+  (4) live spawn watch (tools/ng-hpwatch.mjs) on stage 1-1: kinds
+  03/09/04/13 spawn with HP 0 and die on first hit. Hits-to-kill =
+  HP+1. Values: mostly 0 (1-hit: boxer, bird 0x0B); 02 at kind 0x0E;
+  0x10 at 17/18/19/1B/1E/24/25/26/28/2B (barbarian 0x17 = 16);
+  0x20 at 1F/20/2A; 0x80 at 21/22 (boss-tier, 129 hits).
+  Related: $B560+Y (D1) is subtracted from player HP $65 on contact
+  (b7_LE188); $B400+Y (bank0 +0x3400, D5 region) is a per-kind
+  defense/threshold in hit resolution (b7_LDE9E) alongside $8A.
+  Pack shape: ngstats.js hp[48] + overlay patch, same as damage;
+  ngeditor.js edits both tables (hp input hidden for kinds 48-49).
 
 ### D3. Room pointer tables: bank2, 0x200 stride per room
 
