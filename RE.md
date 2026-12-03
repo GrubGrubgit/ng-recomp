@@ -73,31 +73,59 @@ walls (room 0 full + room-1 entry), traps=0. Counts below are that run.
 - Pack shape: ngrooms.js room = {tableBase, poolBase, nPtr, records}.
   Table bounds + pool span are exact; record layout is D4.
 
-### D4. Room record samples (parser skeleton FOUND, fields OPEN)
+### D4. Room/area/spawn records (skeleton CLOSED 2026-12-03, two field details OPEN)
 
-- CONSUMER: b7_entry_F10F reads room pointer tables bank2 +0x0000
-  (room 0: +0x000A-0x003B sampled, n=645..25) and +0x0200 (room 1:
-  +0x020A-0x023B, same cadence) via a 16-bit cursor at zp $17/$18
-  (scroll-derived). Entry = 2-byte record-pool pointer -> zp $30/$31
-  (F12E/F133), second word -> zp $32/$33 (F145/F14A); cursor advance
-  via zp $00/$01 math (F13C-F142). Slot $0440+X splits to zp $34
-  (bits E0, record-type) and $35 (bits 03, variant); $0460+X -> $36,
-  $0480+X-8 -> $37; then pool bytes via zp$30+Y -> zp $3A/$38 with
-  accumulate loop F17A. So: table entry (2B pool ptr) + per-slot
-  type/variant ($0440 bits) + pool record bytes. Field split of the
-  record bytes (x/y/kind/params) still OPEN; next: correlate pool
-  bytes (room0 0x0DD4, room1 0x17FA) with spawn scrolls.
-  Room tables are read ONCE-ish per entry per pass (n=645 max over
-  K=4500), not per-frame: the walker advances with scroll.
-
-- Room0 pool 0x0DD4: 04 c2 f8 e8 c0 00 e8 ca f8 f8 c8 00 f8 |
-  04 c2 f8 e8 c0 00 e8 ce f8 f8 cc 00 f8 | 05 c2 f9 e8 c4 01 e8 ...
-  First bytes 04/04/05/02... look like record-type tags, ~13B stride
-  with per-record variant bytes at fixed positions.
-- Room1 pool 0x17FA: 02 02 03 03 02 02 ... tiny values, 00 separators
-  every ~12B. Different record mix (intro gauntlet vs room-0 field).
-- Next: correlate record bytes with observed spawn scrolls (boxer 04xx,
-  bird zones, barbarian 8880) to split fields (x/y/kind/params).
+- F10F OAM walker: per slot X, cur $17/$18 = $8200 + ($438+X)*2
+  (room1 table addr; room0 table read at same index). Verified live:
+  $438=05 -> $30/$31=8E0C (t0[05]), $32/$33=980F (t1[05]),
+  cur=820A; $438=06 -> 8E1C/9819 cur=820C; $438=07 ->
+  8E2C/9823 cur=820E. $438+X is the shared room-table index;
+  end-of-frame cur/p0/p1 show the last-processed slot, which is why
+  cur toggles 820A/820C/820E while kinds persist. Entry words via
+  F12E/F133 -> $30/$31 and F145/F14A -> $32/$33; $0440+X splits to
+  $34 (bits E0) / $35 (bits 03) - observed $440=40 -> $34=40,$35=00.
+  F77C/F786/F7A7/F7D3 then build OAM at $0201/$0202 from [$32+Y]
+  XOR $34. Room tables: 256-ptr capacity (0x200 stride), 0xFFFF
+  terminated; stage 1-1 uses entries 0..79 (t0[79]=927F, t1[79]=99C5
+  as previously noted). Reads are once-ish per index per pass
+  (n=645 max), not per-frame.
+- Room0 pool record format CLOSED: 1-byte tag N + N*3 bytes
+  (N=1..7 -> len 4,7,10,13,16,19,22). Pointer differences prove it:
+  t0[11] len4 tag01, t0[03] len7 tag02, t0[21] len10 tag03, t0[00]
+  len13 tag04, t0[02] len16 tag05, t0[07] len19 tag06, t0[15]
+  len22 tag07. Example t0[00] at 0DD4: 04 [c2 f8 e8][c0 00 e8]
+  [ca f8 f8][c8 00 f8]. Room1 pool at 0x17FA is NOT the same
+  encoding (tiny 00/01/02/03 values) - tile/collision side data,
+  not spawn records; spawn pools are the $98/$9A pair below.
+- Area tables (bank2 +0x0600 via LE625/LE254) CLOSED format:
+  sequence of (delay, table-index) pairs terminated by 00 00.
+  Example area entry 0x8970 (bank2+0x0970): (0E 05)(0E 06)(0E 05)
+  (0E 07) 00 00. LE254 loads pair -> $420+X=delay, $438+X=index,
+  $430+X=02. Live: $438 05->06->05->07 with $420 counting
+  0D..00 then reloading 0E - matches the four pairs. $13/$14 =
+  area-entry ptr (observed 8970) from the +0x0600 pointer table.
+- Generic spawner LE595/LE5B3/LE5E2 (stage 1-1 kinds ONLY here):
+  $96 pool = scroll thresholds (bank2 +0x0700 table -> e.g. 0x9D7A:
+  02 04 06 13 17 19 20 21 25 2F 36 44 ...), $98 pool = positions
+  (bank2 +0x0820 table -> e.g. 0x9D95: DF DF DF DF D1 DF CF 6F
+  6F DF 9F ...), $9A pool = kinds (bank2 +0x0880 table -> e.g.
+  0x9DB0: 03 03 03 03 09 04 09 03 03 04 00 03 09 ... matching the
+  observed intro spawn order 03,03,03,09,04...). LE595 scans Y
+  from $B5 to $B4 (here $B4=1B=27) comparing [$96+Y] vs $00; on
+  match calls LE5B3 with Y as pool index ($01=Y). LE5E2 writes
+  slot: $460+X = pos transform of [$98+Y], $480+X = [$98+Y] & F0
+  (observed D0), $400+X = [$9A+Y] (kind), $4B0+X = Y. Live slot
+  proof at first spawn (f=3282 slot7): kind=03, $438=05, $440=40,
+  $460=EF, $480=D0, $490=00 (1-hit). The 17 fixed-kind writers
+  (CAA5..D55E: kinds 11-16,1A-1C,1F,23,26-27,29,2B,2A) never emit
+  03/09/04/13 - those come only from this pool path.
+- OPEN (need mid-frame capture, end-of-frame lies): (a) $00 source
+  timing - end-of-frame $00 is F10F temp (00), not the LE595 compare
+  value (must have been 36-ish at match); (b) $01->kind exact Y -
+  end-of-frame $01=0A gives [$9A+0A]=00, but Y advances past match
+  in later slot iterations, so per-spawn Y must be logged inside
+  LE5B3 (with [$98+Y]/[$9A+Y]), not at frame end. Next: WR-trap or
+  PC-logged run capturing Y/pools at LE5B3 entry + $00 at LE595.
 
 ### D5. Bank0 poll cluster +0x3300-0x3420 (actor/area scan, per-frame)
 
