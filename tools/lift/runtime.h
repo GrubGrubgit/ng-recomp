@@ -22,6 +22,8 @@ uint32_t mmc_log[4096];
 unsigned mmc_log_head = 0;
 uint32_t spawn_log[4096];
 unsigned spawn_head = 0;
+uint32_t watch_log[65536];
+unsigned watch_head = 0;
 uint8_t A, X, Y, S, P;
 uint8_t pad_bits;
 int pad_pos1, pad_pos2, strobe;
@@ -274,7 +276,7 @@ uint32_t dbg_ppu_w2001 = 0;
 uint32_t dbg_ppu_w2005 = 0;
 uint32_t dbg_mmc_commit = 0;
 static void WR(uint16_t a, uint8_t v) { sync_dots();
-    if (a < 0x2000) { ram[a & 0x7FF] = v; return; }
+    if (a < 0x2000) { unsigned _pi = a & 0x7FF; if ((_pi == 0xF1u) && watch_head < 16384u) { unsigned _wb = (watch_head++) * 4u; watch_log[_wb+0] = (uint32_t)(wall_no & 0xFFFFFFFFu); watch_log[_wb+1] = (uint32_t)nmi_pc; watch_log[_wb+2] = (uint32_t)_pi; watch_log[_wb+3] = (uint32_t)v; } ram[a & 0x7FF] = v; return; }
     if (a < 0x4000) {
         int r = a & 7;
         ppu_openbus = v;

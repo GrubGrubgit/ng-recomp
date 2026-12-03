@@ -205,7 +205,20 @@ walls (room 0 full + room-1 entry), traps=0. Counts below are that run.
 - ngstats.js: damage table DONE (D1); hp flags OPEN (D2).
 - ngrooms.js: room table bounds DONE (D3); record decode OPEN (D4).
 - ngchr.js: bank roles per area OPEN (D9); CHR is plain 2bpp.
-- ngsongs.js: song table + stage map OPEN, no census yet.
+- ngsongs.js: song table CLOSED (32 entries bank3+0x077D, index (Y-1)*2
+  via b3_L8243; song2=$882B = stage 1-1, live-verified by 8251/8256 installs
+  walls 301+306; $8F73 shared by songs 8,9,10,13,31) + pulse table
+  (bank2+0x0600, 109 entries $88xx-$93xx, FFFF-term; [13]=$8933 stage lead)
+  + tri table (bank3+0x05B1, 23 entries $85xx; [0]=$85DF descending runs,
+  [4]=$8637, [6]=$8663; data +0x05DF ff00-term at +0x05FD) +
+  verify-ngsongs.mjs 40/40 ALL-GREEN (both ROMs). Driver: $F0 header ptr,
+  $F2 voice idx, $F6/$F7=header[2,3] track ptr (b3_L8071), voice slots RAM
+  $0627+X (X=$F4<<4, b3_L8266), per-voice $F0+=$10 (b3_L809C). Voice headers
+  16B: [0,1] pulse ptr, [7,8] second ptr (stage-1: v0-2 $8845/$854D, v3
+  $8845/$8004-unresolved, v4-5 $8843/$8663 + $8843/$8637). Stage map
+  (area->song byte) + title-song header OPEN (title: no ROM $F0 install in
+  400 walls; jukebox via $0600+X is the clean closer; stages 2+ need the
+  room-1 exit).
 - Cutscene scripts: NO BM/FQ/JTS precedent; novel; lowest priority.
 - Generic layers reuse untouched: builder, overlay, ips, store.
 
@@ -214,6 +227,6 @@ walls (room 0 full + room-1 entry), traps=0. Counts below are that run.
 1. D2 semantics: kill-count per kind (engine A-B, not tapes).
 2. D4 record fields: spawn-scroll correlation + one PC-logged run.
 3. D9 flicker owner: PC column on MMC census.
-4. Song table: 00F6 census per stage + static pointer pass.
+4. Song table: CLOSED (bank3+0x077D x32, static pointer pass + live $F0-install proof song2=$882B). Stage map: needs area->song byte (area setup) + stages 2+ (room-1 exit).
 5. Stage-2+ tables: needs lives01+ room-1 exit in the ENGINE.
 6. D5/D6/D7 split: PC-logged census, one run.

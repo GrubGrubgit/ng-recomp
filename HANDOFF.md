@@ -949,3 +949,43 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
 - Full log: frontend/build/census3.log (device only, gitignored).
 - Open: D4 record field split (pool bytes vs spawn scrolls); D9 flicker
   owner (value dist per writer PC); LE625/LE595/LE07B/F568 bodies.
+
+## Hunt #2 interventional sensitivity proof (2026-12-03, sens3/sens4/sens5.mjs in frontend/build, gitignored)
+- Question: does a 1-frame input perturbation avalanche (same signature as
+  fr8708) or stay bounded? Tape A: START taps 300-3000, RIGHT hold from 3200,
+  A/B-volleys 3400+. Tape B: identical but post-3200 schedule shifted +1 wall.
+  Instrumented ng.wasm (d869aa76), base ROM, traps=0 on all runs.
+- Controls: A1 vs A2 (same shift) wall-identical over the full range
+  (determinism proven); missing/double-NMI wall pattern deterministic.
+- Label correction: host_frame/ng_frame_no counts NMIs, NOT walls. 37
+  NMI-less + 30 double-NMI walls by 3407 (pattern stable to 8907);
+  ng_frame_no lags ng_wall_get() by a CONSTANT 7 from boot (boot-storm
+  NMI-less walls). The earlier host-indexed compare showed a spurious "-7
+  early" divergence (host 3193 = wall 3200). All numbers below are
+  wall-labeled via the existing ng_wall_get export (first NMI state per
+  wall; dups deterministic). Note for the appendix above: engine "wall W"
+  labels there are NMI counts, i.e. true wall ~W+7; E1 eng-W vs tracer-W+1
+  alignment is unaffected in practice (the 8700-wall VRAM-clean window
+  proves the match empirically; only absolute wall numbers shift by the
+  constant boot lag).
+- Result: first A-vs-B diff EXACTLY at wall 3201 (5 bytes
+  $20/$21/$28/$29/$2A 01->00 = input-held state from the RIGHT edge at
+  tape[3200]); wall 3200 clean. diffBytes 35/29/40/49/63 over 3202-3206,
+  crosses 100 at wall 3210, then STABLE 110-127 for 5500+ walls
+  (3210-8789); PPU OAM (via ng_oam_ptr, the real oam[] not RAM shadows)
+  differs throughout (sprite positions ~1 frame apart, as expected); $63
+  identical both runs (80/80 at edge, 7f/7f later); $F3 identical (10/10).
+  At ~8801 diffBytes drops 116->37 with OAM reconverging (section transition
+  resets positions). No $63 early-reload, no OAM explosion, no slot-phase
+  flip anywhere: the perturbation NEVER avalanches over 5700 walls.
+- Shifted-lockstep check B[w] vs A[w-1]: no match at any wall (the offset is
+  a live gameplay difference, not a clean 1-wall delay), and same-wall diffs
+  persist; but magnitude stays bounded (~120B of 2048: positions, scroll,
+  shadow-OAM) rather than growing.
+- Conclusion: the engine is deterministic and stable under 1-frame input
+  shifts (bounded parallel offset, no chaos). The Hunt #2 engine-vs-tracer
+  divergence is therefore NOT input-phase sensitivity; it remains the
+  documented cross-emulator semantic (free-running sound/slot phase $F3 +
+  death/reload NMI sampling). Standing rule holds: no wall-level codegen
+  fix exists; cycle-exact lockstep out of scope. Pad-freeze stays the
+  template if bit-lockstep is ever required.
