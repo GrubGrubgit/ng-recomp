@@ -134,6 +134,8 @@ walls (room 0 full + room-1 entry), traps=0. Counts below are that run.
   per-kind defense (LDE9E, Y=kind, SBC chain with $8A) and as 2-byte
   pointers by b7_LF0F3 (Y=A<<1 -> zp $2B/$2C); small table, dual use.
 
+- Pack (wired 2026-12-03): ngstats.js defense[48] (bank0+0x3400, kinds 00-47) + verify-ngstats (14+8 checks ALL-GREEN, base==redux) + ngeditor.js defense column (undo/redo/save-as-pack). LF0F3 2-byte pointer view ($B400+Y -> $2B/$2C runtime actor structs) is NOT editor data.
+
 ### D6. Bank1 regions (consumers MAPPED 2026-12-03)
 
 - +0x0000-0x0053: walked by b7_entry_F568 (4-PC unrolled dword reads
@@ -144,6 +146,8 @@ walls (room 0 full + room-1 entry), traps=0. Counts below are that run.
   LF53E split. Bank5 mirrors the pattern: 3-byte-group consumer
   rotation entry_8025/L805D/L8067 over +0B97-0BB8/+1090-10AC (n=295/
   181), hot loop cells +03E2/+03E3 (n=1924/2836, L802A/L8067).
+
+- Pack decision (2026-12-03): code-owned walker tables, NO pack module. Length-prefixed walks (F568 head/tail) + area blocks (LF53E) + bank5 3-byte rotation (entry_8025/L805D/L8067, hot cells +03E2/+03E3) are dispatch code-adjacent data with no editor surface; consumers mapped, nothing to wire.
 
 ### D7. Bank0 head tables (OPEN)
 
@@ -158,6 +162,8 @@ walls (room 0 full + room-1 entry), traps=0. Counts below are that run.
   Method: runtime.h RD() census (bankhist[8][16K] + first-PC,
   exec-bank-tracked; MMC commit ring 4096 with PC), wasm K=4500 skip
   run; scripts tools/ng-census{,2,3}.mjs (scratch/census_patch.py).
+
+- Pack (2026-12-03): area ptr table +0x0600 + (delay,tableIdx) entries (00 00-term) WIRED in ngrooms.js (areaPtrTable/parseAreaEntry + verify-ngrooms 48 checks). Follower field decode (LE254 delays/index load, LE625 area setup, LD9EB/LDA0B, D8D5 n=1648, LE595 sweep) OPEN - needs area-entry semantics per follower; no editor surface until then.
 
 ### D8. Bank7 dispatch core (code-adjacent hot reads)
 
@@ -229,4 +235,4 @@ walls (room 0 full + room-1 entry), traps=0. Counts below are that run.
 3. D9 flicker owner: PC column on MMC census.
 4. Song table: CLOSED (bank3+0x077D x32, static pointer pass + live $F0-install proof song2=$882B). Stage map: needs area->song byte (area setup) + stages 2+ (room-1 exit).
 5. Stage-2+ tables: needs lives01+ room-1 exit in the ENGINE.
-6. D5/D6/D7 split: PC-logged census, one run.
+6. D5/D6/D7 split: CLOSED 2026-12-03 (D5 defense wired to ngstats+editor; D6 code-owned, no module; D7 area ptr+entries wired, follower fields open).
