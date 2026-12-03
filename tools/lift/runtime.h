@@ -15,15 +15,6 @@ uint8_t ram[0x800];
 uint8_t sram[0x2000];
 uint8_t prg[8][0x4000];
 uint8_t *swbank = prg[0];
-uint8_t swbank_idx = 0;
-uint32_t bankhist[8][16384];
-uint32_t bankpc[8][16384];
-uint32_t mmc_log[4096];
-unsigned mmc_log_head = 0;
-uint32_t spawn_log[4096];
-unsigned spawn_head = 0;
-uint32_t watch_log[65536];
-unsigned watch_head = 0;
 uint8_t A, X, Y, S, P;
 uint8_t pad_bits;
 int pad_pos1, pad_pos2, strobe;
@@ -209,8 +200,8 @@ static void ppu_memwrite(uint16_t a, uint8_t v) {
     vram[vram_phys(a)] = v;
 }
 static uint8_t RD(uint16_t a) { sync_dots();
-    if (a >= 0xC000) { unsigned o = a & 0x3FFFu; bankhist[7][o]++; if (!bankpc[7][o]) bankpc[7][o] = ((uint32_t)7 << 16) | nmi_pc; return prg[7][a - 0xC000]; }
-    if (a >= 0x8000) { unsigned o = a & 0x3FFFu; unsigned b = swbank_idx; unsigned e = (nmi_pc >= 0xC000) ? 7u : (unsigned)swbank_idx; bankhist[b][o]++; if (!bankpc[b][o]) bankpc[b][o] = (e << 16) | nmi_pc; return swbank[a - 0x8000]; }
+    if (a >= 0xC000) return prg[7][a - 0xC000];
+    if (a >= 0x8000) return swbank[a - 0x8000];
     if (a < 0x2000) return ram[a & 0x7FF];
     if (a < 0x4000) {
         int r = a & 7;
@@ -276,7 +267,7 @@ uint32_t dbg_ppu_w2001 = 0;
 uint32_t dbg_ppu_w2005 = 0;
 uint32_t dbg_mmc_commit = 0;
 static void WR(uint16_t a, uint8_t v) { sync_dots();
-    if (a < 0x2000) { unsigned _pi = a & 0x7FF; if ((_pi == 0xF1u) && watch_head < 16384u) { unsigned _wb = (watch_head++) * 4u; watch_log[_wb+0] = (uint32_t)(wall_no & 0xFFFFFFFFu); watch_log[_wb+1] = (uint32_t)nmi_pc; watch_log[_wb+2] = (uint32_t)_pi; watch_log[_wb+3] = (uint32_t)v; } ram[a & 0x7FF] = v; return; }
+    if (a < 0x2000) { ram[a & 0x7FF] = v; return; }
     if (a < 0x4000) {
         int r = a & 7;
         ppu_openbus = v;
@@ -320,18 +311,17 @@ static void WR(uint16_t a, uint8_t v) { sync_dots();
     if (a < 0x4020) return;
     if (a < 0x6000) return;
     if (a < 0x8000) { sram[a - 0x6000] = v; return; }
-    if (v & 0x80) { mmc_count = 0; mmc_ctrl |= 0x0C; swbank = prg[0]; swbank_idx = 0; return; }
+    if (v & 0x80) { mmc_count = 0; mmc_ctrl |= 0x0C; swbank = prg[0]; return; }
     mmc_shift = ((v & 1) << 4) | (mmc_shift >> 1);
     if (++mmc_count == 5) {
         int reg = (a >> 13) & 3;
         if (reg == 0) { mmc_ctrl = (uint8_t)(mmc_shift & 0x1F); ppu_ev_push(5, mmc_ctrl, 0); }
         else if (reg == 1) { chr0 = (uint8_t)(mmc_shift & 0x1F); ppu_ev_push(3, chr0, 0); }
         else if (reg == 2) { chr1 = (uint8_t)(mmc_shift & 0x1F); ppu_ev_push(4, chr1, 0); }
-        else if (reg == 3) { swbank = prg[mmc_shift & 7]; swbank_idx = mmc_shift & 7; }
+        else if (reg == 3) swbank = prg[mmc_shift & 7];
         mmc_count = 0;
         mmc_shift = 0;
         dbg_mmc_commit++;
-        mmc_log[mmc_log_head & 4095u] = ((uint32_t)nmi_pc << 7) | ((uint32_t)reg << 5) | (uint32_t)(mmc_shift & 0x1F); mmc_log_head++;
     }
     return;
 }
