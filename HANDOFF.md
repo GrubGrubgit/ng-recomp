@@ -1061,3 +1061,74 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
   near +17/+21 (+-1,+-2 backups); (3) walk-trick coverage at later walls for
   post-respawn re-exit; (4) ID room-1 intro hunter via OAM + fix CHR bank in
   renderer to see the blockage (climb vs jump-out vs door-enter).
+
+## ROOM-1 FULL VERDICTS + STATIC SONG/AREA MINING (2026-12-03, device sess-20261116-175343-0303)
+
+### Room-1 combat verdicts (all on g17 base, entry 7836 + Up 7600-7700 exit trick)
+- V85 stand-slash (0x02/25w), V86 jump-slash (0x03/50w), V88 dense slash
+  (0x02/0x00 alternate = 50 percent duty over whole 8600-8800 overlap
+  window): death at IDENTICAL wall 8766 every time (hp01->ff, 8B=40,
+  8C=04). Slashes visibly extend (render r270left.png: sword out to the
+  right) but never damage the bruiser. Sword does not damage it (or HP
+  vastly exceeds landed hits); duty/position variations change nothing.
+- V87 jump-over + run right: death EARLIER at 8106 (jumped into it
+  mid-screen). V89/V90 timed jump-over (jump 8660/8620 then full RIGHT):
+  deaths 8736/8706 = same wall as baseline. Cannot clear it by jumping.
+- V91 climb (hold Up 7950-8500): 8C=10 latched (cling, Y stays 177 =
+  ground, no ladder), death EARLIER 8616. No ladder at spawn; Up=cling,
+  exposed. Climb hypothesis DEAD for this spot.
+- V92 subweapon (Up+B 0x12/50w 8000-8700): death 8766 identical; actor
+  slots 0x400-0x500 byte-identical vs V79, C9=00/64=20 unchanged.
+  No subweapon held at entry (C9=00), Up+B is a no-op. Subweapon path
+  needs a collected weapon first (none on this route).
+- OAM hunter census (V85): player 4-sprite 16x32 cluster (tiles
+  02/06/0a/0c/10/34/36/3c/3e) fixed X~16-34 ground Y~177/193; enemy
+  sprites (tiles a8-e6 family) converge from X~206 (7986) to contact
+  X~44 (8706, ~2px gap) then kill at 8736. 8C=04 death-tumble (player Y
+  156/172 airborne). Scroll never exceeds 0001: player never advances
+  (turtle at left edge); exit requires passing/killing bruiser first.
+- Approach HP census (V79/V83): 15-hit bleed 16->01 over ~7000w (mostly
+  1HP, two 2HP hits near sc 0246/035c); exiting life always hp01. Base
+  tape already saturates slashes (0x82 pulses) yet still bleeds = hits
+  are positional (behind/above/gaps), not fixable by more slashing.
+  Micro-taps absorb (zero trajectory effect) so cannot save HP either.
+- V84 re-exit chain (h21 + Up/B tricks extended to 25k walls): single
+  exit/return (9906/10176), NO second exit (L0 max 08f2). lv-transition
+  census proves mechanism: lv 00->02 + full HP at fr14736 = GAME OVER
+  then tape later inputs START A NEW GAME (fresh lv2 run to 08e3),
+  not a 1-up/chain. Checkpoint-respawn trajectory is phase-mismatched
+  to the trick; re-exit needs re-swept trick offsets relative to the
+  return wall (untried, parked: room-1 itself is the wall).
+- ROOM-1 STATUS: BLOCKED. Bruiser unkillable with sword, undodgeable,
+  unclimbable, no subweapon; hp02+ entry unreachable (approach
+  saturated). Remaining ideas (untried, low odds): go-LEFT edge check,
+  Up+B with a collected weapon (needs route change = phase break),
+  2HP-hit dodge via reroute (breaks phase). Room-1 ENTRY census stands
+  mined (6D/6E/timer/song/420/438/300/303/313, cinema ~120w,
+  control +120-180w).
+
+### Static area/song mining (no gameplay needed)
+- AREA VECTOR TABLE (ROM bank7, CPU $F087: X=(area&$0F)<<1,
+  $17=[$F087+X], $18=[$F088+X], consumer b7_LEBD8): 16 areas, 5 unique
+  init vectors: EC7B x8 (areas 0,3,7,11,12,13,14,15), ED0D x3 (1,5,9),
+  EDB1 x3 (2,6,10), EE55 (area 4), EE99 (area 8 = boss: C9-weapon
+  dispatch + $AC/$AD setup).
+- AREA->SONG: stage-1 inits all LDA #$35 : STA $0600 (song request $35;
+  EC7B also $1A branch). $0600 = request port (6 slots, engine X=5..0).
+- REQUEST PLAYER b3_L8243 (via L8044 JSR $4680 trampoline): consumes
+  [$0600+X]=0, Y=(req-1)*2, F0=[$877D+Y], F1=[$877E+Y]. Full request
+  table dumped (ROM bank3 file-off 51085, req $01-$40+; e.g. $35->40/BB
+  = song data at CPU BB40/bank3). Observed runtime F0=67/F1=06 (no
+  6706 pair in ANY PRG bank) = RAM playback pointer (song copied to
+  RAM; copy routine unidentified, JSR EEE7 in ED0D tail is a candidate).
+- Renders: bank-8 CHR decodes room-1 street (r261b8/r270left.png verify
+  player-left + bruiser-right + sword pose); nametables live in snap
+  block2 (VRAM), NOT cpu-ram block (earlier soup renders used wrong
+  block); render2.py/render3.py/chrsheet.py on device session-home.
+
+### Tapes committed here
+testgame84 (h21 re-exit attempt 25k), testgame85/86 (slash duties),
+testgame87/88 (jump-over, dense slash), testgame89/90 (timed jump-over),
+testgame91 (climb), testgame92 (subweapon), sweep_i15/16/18/19/20/22/23
+(backup phases near +17/+21: NO lives01 arrivals; g17/h21 stand alone).
+Runs dir pruned 313M->70M (kept v41/41m/42/42m/48/54/74-92, t26a, tgr).
