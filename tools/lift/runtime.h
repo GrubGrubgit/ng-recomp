@@ -289,11 +289,18 @@ static void WR(uint16_t a, uint8_t v) { sync_dots();
    Defaults = base values; tweaks_from_rom() adopts the loaded ROM's bytes so one lift
    runs both ROMs; engine_main --redux/--base/--key=val override after that. */
 uint8_t tw_knock = 0x01, tw_drift = 0x00, tw_wrap = 0x10, tw_bird = 0x03;
+static uint8_t rom_bird = 0x03, rom_knock = 0x01, rom_drift = 0x00, rom_wrap = 0x10;
+static int rom_captured = 0;
 static inline void tweaks_from_rom(void) {
-    tw_bird = prg[0][0xB56B - 0x8000];
-    tw_knock = prg[7][0xE1A3 - 0xC000];
-    tw_drift = prg[7][0xEEF5 - 0xC000];
-    tw_wrap = prg[7][0xE3D8 - 0xC000];
+    if (!rom_captured) {
+        rom_bird = prg[0][0xB56B - 0x8000];
+        rom_knock = prg[7][0xE1A3 - 0xC000];
+        rom_drift = prg[7][0xEEF5 - 0xC000];
+        rom_wrap = prg[7][0xE3D8 - 0xC000];
+        rom_captured = 1;
+    }
+    tw_bird = rom_bird; tw_knock = rom_knock; tw_drift = rom_drift; tw_wrap = rom_wrap;
+    prg[0][0xB56B - 0x8000] = rom_bird;
 }
 static inline void tweaks_apply_base(void) {
     tw_bird = 0x03; tw_knock = 0x01; tw_drift = 0x00; tw_wrap = 0x10;
