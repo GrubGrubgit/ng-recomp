@@ -167,13 +167,32 @@ walls (room 0 full + room-1 entry), traps=0. Counts below are that run.
   neighborhood). Not editor data, but the consumer of D1-D6.
 - 0x2782 (35062), 0x27D4 (26809), 0x2122/0x2129 (16k/14k): same family.
 
-### D9. Mapper timeline (118020 completions, 12k walls)
+### D9. Mapper timeline (118020 completions, 12k walls) + CHR owner CLOSED 2026-12-03
 
 - Per-frame PRG dance 3/4/5/6 (transient per-frame mappings FA13/D8E8/etc).
-- CHR: 0 boot -> 16 title -> 27 game. CHR2 flickers 1<->16 every wall
-  from wall 654 (two writers per frame: NMI vs main path, OPEN).
-- Pack shape: ngchr.js needs CHR bank roles per area + flicker owner.
-  PC-logged MMC census is the next step (one extra column).
+- CHR: 0 boot -> 16 title -> 27 game (area-dependent banks).
+- CHR1 (2nd 4KB bank) dual writers CLOSED via mmc_log PC column
+  (2 chr1 commits/frame from f~847, traps=0): F5BE in b7_LF5A7 =
+  MAIN-thread sprite0-split path (caller LF5A2 spins BIT $2002 bit6,
+  then LF5A7 issues WR $DFFF commit + 4x WR $BFFF), and F9BF in
+  b7_LF98B = NMI vblank path (callers F91A OAM-DMA prologue WR $2003/
+  $4014, and LF97B PPU $2006 setup; LF98B issues WR $DFFF commit then
+  WR $2001/$2000). Same two sites commit chr0 ($BFFF) and the 6x/frame
+  PRG reg3 dance. Scan evidence (ppu_ev kind 3/4): commits land at
+  vblank scans (NMI) and mid-frame split scans (main).
+- Values are area-dependent and identical from both writers per
+  window (ppu_ev): title chr0/chr1=0/16; f=605 window 27/17;
+  stage 1-1 gameplay chr1 stable 16 (K=3350, only 3 chr transitions
+  in ring, all =16). No per-wall value alternation in this window:
+  the old "1<->16 every wall" trace was the dual-writer cadence
+  itself (each wall sees main-split + NMI commits), which is BY
+  DESIGN for the status-bar split, not a bug. Stage-animated banks
+  (water etc.) may still alternate values - verify on longer runs.
+- Instrumentation bug noted: mmc_log val field always logs 0
+  (mmc_shift cleared before the log write in runtime.h WR); use
+  ppu_ev kind 3/4 for values, mmc_log for PC/owner only.
+- Pack shape: ngchr.js needs CHR bank roles per area + the two commit
+  sites (LF5A7 split vs LF98B vblank).
 
 ### D10. SRAM: near-unused in ROM; pack save = BM-current exact-state SRAM
 
