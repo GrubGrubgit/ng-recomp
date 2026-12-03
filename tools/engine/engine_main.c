@@ -74,7 +74,7 @@ static uint8_t pad_sample(uint64_t wall) {
     return m;
 }
 static void dump_snap(int fr) {
-    fwrite(ram, 1, 0x800, snapf); fwrite(vram, 1, 0x800, snapf);
+    fwrite(presnap2_ram, 1, 0x800, snapf); fwrite(vram, 1, 0x800, snapf);
     uint8_t ftr[64]; int i;
     for (i = 0; i < 32; i++) ftr[i] = pal[i];
     ftr[32]=scx; ftr[33]=scy; ftr[34]=reg2000; ftr[35]=chr0; ftr[36]=chr1; ftr[37]=mmc_ctrl;
