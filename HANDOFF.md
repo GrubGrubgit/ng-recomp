@@ -805,3 +805,45 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
   eng_fixed/tr_fixed (Hunt #2 follow-up: concrete fix or sensitivity proof);
   (3) t18 100k first-touch; (4) Mesen NG cross-check; (5) engine room-1 exit
   still blocked on a faster room-0 program.
+
+## Hunt #2 quantitative appendix (2026-12-03, slotcmp.py + slotseries.py + slotwin.py)
+- Slot-region first-divergence over the fixed pair (39426 compared walls):
+  ram fr2, zp_F0 fr3, zp_F3 fr3, slot_$0600 fr9, zp_F6 fr19, zp_$28 fr250,
+  zp_$63 fr8708, OAM fr8708, b_$031D fr8724, zp_$8C fr8733, VRAM fr8708.
+  Histogram: nearly EVERY wall has slot-or-vram diffs from wall 0.
+- Census: fully slot-clean (slot_$0600 + zp_F0 + zp_F6 + zp_F3 all zero-diff)
+  walls = 3 of 39426. $F6 differs on 16697 walls, OAM on 20745.
+  Engine $F3 pins at $10 while tracer cycles (engF3=10/trF3=10 x21171 but
+  trF3 in 01/02/04/03/11/... for the rest) = eternal 1-step phase offset.
+- Boot: fr2 bit-identical, fr3 diverges ($F0/$F3 mid-transition) -> the two
+  sides sample the free-running sound engine at different sub-wall phases
+  from the first walls. Yet VRAM stays clean walls 2-8707.
+- At first vram-bad fr8708 (engine wall 8707): among gameplay key bytes ONLY
+  $63 differs (eng 96 = early LE409-tail reload vs tr 6F) + eternal $F3
+  10-vs-11. $8C/$031D/$0606/$28/$29 identical. RAM diffs = 425 total but 93
+  are OAM page-2 explosion sprites (EFFECT of one-sided reload) and zp diffs
+  are all sound/slot/temp ($1F/$22/$2B/$2D-$2F/$3B/$5C/$63/$BF/$F2/$F3/$FB/$FC).
+  Slot $0600: 6 bytes. VRAM: 10 bytes ($008A-$00CB nametable).
+- Window 8690-8720 shows the two sound machines in completely different
+  states through the whole death sequence ($F4 01 vs A1/86, $0606 F4 vs E9)
+  while gameplay agrees until the reload timer fires; by fr8705 both settle
+  ($F4=01/01, $F6=00/00, $F7=05/05); fr8708 engine $63 jumps 6F->96 early.
+- Conclusion (sensitivity proof, observational): (a) slot phase NEVER agrees
+  (3/39426) yet visible state is bit-clean for 8707 walls -> robust to phase;
+  (b) three TAS families diverge at different walls (8708/2077/1447) with the
+  identical signature -> the avalanche point is where gameplay (death/reload
+  NMI with live main-thread stack) samples the phase, not a codegen error;
+  (c) the +6 unwind idiom is verified exact (HW S semantics + tracer edges).
+  No codegen fix exists at wall granularity; bit-identical slots need
+  cycle-exact lockstep (same standing rule as $0606/$031D scheduling).
+  Hunt #2 stays CLOSED (RESOLVED-CHARACTERIZED).
+- Scripts: work/tas-ng/slotcmp.py, slotseries.py (log in slotseries.log),
+  slotwin.py, engstat.py, engstat2.py. Proof pair + parity_fixed.log unchanged.
+
+## t18 100k first-touch (2026-12-03)
+- testgame18.tape x 100000 NMIs: wall=100014 traps=0, zero TRAP lines, game
+  alive (rec0 vs rec1000: RAM 1049 + VRAM 2019 diffs), area 6D=00 in all 3333
+  snaps (never exits room 0 on testgame tapes). Snap: work/tas-ng/eng_t18.bin.
+  No new code surface; banks 0-2 still data-only. Stage-2 mining still
+  blocked on an engine room-1 exit (needs faster room-0 program / tool-assisted
+  survival). t20 base 90k + t30 base/redux 90k (prior) stand.
