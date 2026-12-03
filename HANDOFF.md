@@ -989,3 +989,75 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
   death/reload NMI sampling). Standing rule holds: no wall-level codegen
   fix exists; cycle-exact lockstep out of scope. Pad-freeze stays the
   template if bit-lockstep is ever required.
+
+## ROOM-1 EXIT, ENTRY-PHASE LOTTERY + POST-ARRIVAL TOUCH (2026-12-03, device sess-20261116-175343-0303)
+
+- Regression mystery SOLVED: not an engine regression. Entry-Start shift of
+  +-2 walls completely changes the run (life-3 peaks 0188 vs 048a vs 0B00
+  across phases). Committed t30's 1-wall entry taps (200/201+400/401) vs
+  t26's 25-wall holds (200-224/400-424) are a phase lottery: tgR's lost
+  uncommitted tape simply held a luckier ticket. Era rebuilds + native/warm
+  double-compiler agreement (both fail on t30, both exit on lucky phases)
+  corroborate: same program, same outcome; phase + touch explain everything.
+- Exit needs a TOUCH, not just scroll 0B00: bare arrivals mill ~240 walls
+  (300:81/303:18 signature) then die. Up-hold 100w at the 0B00 walk exits
+  (testgame42: 6D 00->01 @fr12216, return 12516; testgame75: exit @7836 on
+  g17 phase), or B-tap every 60w from arrival for ~1500-2000w (testgame41:
+  6D 00->01 @fr12486; testgame74: exit @8166; testgame83 on h21: TRANS
+  (9906, 0->1, hp01, lv01), return (10176, 1->0, hp16, lv00) = intro death
+  -> room-0 checkpoint respawn, NOT room-1).
+- Only knobs: entry phase (lottery) + post-arrival walk tricks. Approach
+  walls 0..arrival is UNTOUCHABLE: any sustained mod (B-pulse >=1/60w in
+  approach, Up-holds/taps, stops, retreats >~100w, single-purpose windows)
+  avalanches and kills the exit; single 2-wall micro-taps ABSORB with zero
+  effect (trajectory identical, swing whiffs). Up is SAFE only at the 0B00
+  walk (no ladders there); Up in approach grabs walls and kills (V67/V71).
+  Grounded B-swings in approach/latch zones whiff (V73).
+- Verified exit-phase bases (native eng_run, run dirs tools/lift/build/eng/runs):
+  sweep_e-2 (entry -2, L0 0B00@12006; V41/V42 exits on it), sweep_f1 (d=+1,
+  life-2 deep 0aab@8226; V-group swf1), sweep_g17 (d=+17, DOUBLE lives01+
+  arrival L1=0b01@7626; V74/V75 exits on it), sweep_h21 (d=+21, BEST: DOUBLE
+  lives01+ arrival L1=0b00@9366 L0=0b00@9636; V83 exits on it).
+  Screening: batches d=-12..+12 (exit phase d=-2), odd/wide deltas
+  (L2 best 0aab d=+1=swf1, 09ed d=+16), near-leaders +4..+18/-14/-15
+  (DOUBLE d=+17=swg17), +-21..+-30 (DOUBLE d=+21=swh21). sw2m L2=0b00@12276
+  arrival-without-touch noted but tape provenance unknown (no TRANS); ignore.
+- Room-1 census (snaps every 30w, V41/V42 90k runs): entry 6D=01/6E=01,
+  scroll ->0000/0001, timer refill 96, song F0=67 (SAME as room-0, stage-1-1
+  area song), $420/$438=00, $0300:81/$0303:18, intro cinema ~120w (frozen
+  OAM/actors/timer), control ~120-180w post-entry, intro killer ~150-900w
+  later depending on behavior/phase. Scroll stuck at 0000/0001 (blocked at
+  spawn). Intro death (hp ff, 8B=40): with lives left, respawn at ROOM-0
+  checkpoint (6D=00, full hp, lives-1), NOT room-1. So deep room-1 needs
+  lives01+ AND surviving the intro without dying (or reaching a room-1 ckpt).
+- Room-1 survival (hp01, last life or lives01): turtle/retreat ~630-900w
+  (V45/46/48/54/78/79/81 die ~8716-8796 entry+~900, or 13386 in V54's
+  phase); attack-advance worse (~180-270w); full jumps worse; leftward
+  swings fail; 3 grounded B-swings fail; jump-dodge fails. L2-best 0aab wall:
+  8C=10/80 latch at 0a88 ~60w then death 8226 = MELEE with humanoid
+  (boxer?) at 2px range (overlapping player/enemy OAM clusters); Up-hold
+  grabs wall earlier and dies ON it; grounded swings whiff.
+- OAM forensics recipe (works): player = 16x32 tile-34/3c cluster (X tracks
+  inputs; found via L-vs-R OAM diff); approach-window OAM diff identifies
+  the hunter converging on player X (V79 window snaps 265->290, method only).
+- Renderer (device ~/render1.py, PIL): nametable + red sprites + green
+  scroll line from eng_snap.bin (CHR-bank mapping uncertain, two variants
+  rendered, glyphs soupy but sprites clear). Transfer path: __tdBox.read
+  in-page -> data-URL return -> resultPath -> read_image. Room-1 spawn
+  renders (workspace scratch/shots/r1spawn.png, r1spawn_b.png): player left
+  + LARGE enemy right.
+- Mesen ground truth BLOCKED: Mesen never starts NG (first6D=-1 on
+  damageless/any%/t30: boot-phase gate; needs +1-shift research like
+  ng_tas_any39k_p1). t30mesen.cjs exists on device.
+- Tapes committed here: sweep_e-2, sweep_f1, sweep_g17, sweep_h21 (exit-phase
+  bases); testgame41 (V41 B/60 exit + attack-advance mining), testgame42
+  (V42 Up-hold exit), testgame48 (V48 jump-back 690w survival), testgame54
+  (V54 attack-advance 900w survival), testgame74/75 (g17 lives01+ exits),
+  testgame76/77/78/79/80/81 (lives01+ intro variants/survival), testgame82
+  (h21 base arrival), testgame83 (h21 lives01+ exit). Screening tapes
+  (sweep_e*/f*/g*/h*, tap*, jump*, testgame32/33/35-40/43-47/49-73) stay
+  untracked; run dirs under tools/lift/build/eng/runs stay gitignored.
+- Doctrine going forward: (1) never touch approach; (2) farm entry phases
+  near +17/+21 (+-1,+-2 backups); (3) walk-trick coverage at later walls for
+  post-respawn re-exit; (4) ID room-1 intro hunter via OAM + fix CHR bank in
+  renderer to see the blockage (climb vs jump-out vs door-enter).
