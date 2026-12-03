@@ -119,13 +119,7 @@ walls (room 0 full + room-1 entry), traps=0. Counts below are that run.
   $460=EF, $480=D0, $490=00 (1-hit). The 17 fixed-kind writers
   (CAA5..D55E: kinds 11-16,1A-1C,1F,23,26-27,29,2B,2A) never emit
   03/09/04/13 - those come only from this pool path.
-- OPEN (need mid-frame capture, end-of-frame lies): (a) $00 source
-  timing - end-of-frame $00 is F10F temp (00), not the LE595 compare
-  value (must have been 36-ish at match); (b) $01->kind exact Y -
-  end-of-frame $01=0A gives [$9A+0A]=00, but Y advances past match
-  in later slot iterations, so per-spawn Y must be logged inside
-  LE5B3 (with [$98+Y]/[$9A+Y]), not at frame end. Next: WR-trap or
-  PC-logged run capturing Y/pools at LE5B3 entry + $00 at LE595.
+- CLOSED 2026-12-03 via LE5B3-entry spawn ring: every event satisfies spawn-cursor == thr == pool96[Y], pos == pool98[Y], kind == pool9A[Y]. First events: Y=0 thr=02 pos=DF kind=03; Y=1 thr=04 pos=DF kind=03; Y=2 thr=06 pos=DF kind=03; Y=4 thr=23 pos=D1 kind=09. Cursor walks the threshold pool as scroll advances. Pitfall: end-of-frame zp 00/01 are F10F temps, not spawn values; per-spawn capture inside LE5B3 was required. Spawn Y is independent of area/OAM index 438. D4 field split DONE: table idx [438] to pool ptrs [30-33] to OAM; area delay/index pairs to 420/438; spawn thr/pos/kind triples at pools 96/98/9A to slots.
 
 ### D5. Bank0 poll cluster +0x3300-0x3420 (actor/area scan, per-frame)
 

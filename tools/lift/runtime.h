@@ -20,6 +20,8 @@ uint32_t bankhist[8][16384];
 uint32_t bankpc[8][16384];
 uint32_t mmc_log[4096];
 unsigned mmc_log_head = 0;
+uint32_t spawn_log[4096];
+unsigned spawn_head = 0;
 uint8_t A, X, Y, S, P;
 uint8_t pad_bits;
 int pad_pos1, pad_pos2, strobe;

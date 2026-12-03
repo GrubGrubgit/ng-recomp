@@ -22700,6 +22700,19 @@ nmi_poll("b7_LE5B2");
 static void __attribute__((used)) b7_LE5B3(void) {
 nmi_pc = 0xE5B3;
 nmi_poll("b7_LE5B3");
+{ unsigned _sn = spawn_head & 63u; unsigned _b = _sn * 8u;
+  unsigned _py = Y; uint8_t _slot = ram[5];
+  uint16_t _p96 = (uint16_t)ram[0x96] | ((uint16_t)ram[0x97] << 8);
+  uint16_t _p98 = (uint16_t)ram[0x98] | ((uint16_t)ram[0x99] << 8);
+  uint16_t _p9a = (uint16_t)ram[0x9A] | ((uint16_t)ram[0x9B] << 8);
+  uint8_t _thr = RD((uint16_t)(_p96 + _py));
+  uint8_t _pos = RD((uint16_t)(_p98 + _py));
+  uint8_t _knd = RD((uint16_t)(_p9a + _py));
+  spawn_log[_b+0] = ppu_frame; spawn_log[_b+1] = _slot;
+  spawn_log[_b+2] = _py; spawn_log[_b+3] = ram[0];
+  spawn_log[_b+4] = _thr; spawn_log[_b+5] = _pos;
+  spawn_log[_b+6] = _knd; spawn_log[_b+7] = ram[0x438 + _slot];
+  spawn_head++; }
 WR(0x01, Y);
 cycles += 3;
 nmi_pc = 0xE5B5;
