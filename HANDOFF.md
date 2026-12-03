@@ -921,3 +921,31 @@ Static recomp of NG (USA) + Redux v1.0: banks 3+4+5+6+7 -> C (tools/lift/mkpilot
   constants are the pragmatic path (current 6200 = stage-1-1 gap 48-55).
 - OAM0 is never hidden (oy>=0xEF) in any sampled spinning scene, so the
   fallback never triggered; boot/title/cinema stayed trap-free throughout.
+
+## PC-logged census milestone (2026-12-03)
+
+- Method: runtime.h RD() now records bankhist[8][16K] + first-PC (exec-bank
+  tracked via swbank_idx/nmi_pc) + 4096-entry MMC commit ring with PC
+  (scratch/census_patch.py + ring4k_patch.py; tools/ng-census{,2,3}.mjs).
+  THROWAWAY instrumentation: device build/ng.wasm is instrumented (hash differs
+  from mirrored 1ec7...); REVERT via git checkout before any re-mirror.
+- K=4500 skip run results (first-PCs, entry-below via addrmap):
+  - D3 sprite ptr tables bank2 +0400/+0500: NMI b7_LF0B7 + main b7_LDC8A
+    (Y=state<<1 / kind<<1 -> zp$30-33). Entries -> data blocks
+    +0B38/+0B52/+0B62 (n=2200/216/201); bytes cycle F786/F7A7/F7D3.
+  - D4 room tables bank2 +0000/+0200: sole consumer b7_entry_F10F
+    (zp$17/18 cursor, 2B pool-ptr entries -> zp$30-33; slot $0440 bits to
+    $34/$35; pool bytes via $30+Y). +000A (n=645) hottest entry.
+  - D5 bank0 +3305-331D: b7_LE07B (n=856) + b7_LE15A (n=432). +3400 dual-use
+    (LDE9E defense + LF0F3 pointers). D7 +2430-2493: b7_LF603.
+  - D6 bank1: F568 walker (+0000-00E0) vs LF53E (+2000/3000/3400 blocks).
+    Bank5 3-byte rotation entry_8025/L805D/L8067 (+0B97-10AC).
+  - Bank2 area: LE625 (+0600/+08E0, n=1069) + LF62D followers; LE254
+    (+0634/+0AE5); LD9EB (+06CE/+0B10); D8D5 (+1B48, n=1648); LE595 sweep
+    (+1D7A+, n=750). Bank3 L8071 table walk (+05DF-06CC); bank5 hot loop
+    +03E2/+03E3 (n=1924/2836).
+  - MMC per-frame dance: F947/F9AA/F9BF/F9F8 (NMI) + FA10 (PRG) +
+    F5BE/F5D3 (CHR1/CHR0, flicker pair) + C03A xN (main PRG) + D8E5 (PRG).
+- Full log: frontend/build/census3.log (device only, gitignored).
+- Open: D4 record field split (pool bytes vs spawn scrolls); D9 flicker
+  owner (value dist per writer PC); LE625/LE595/LE07B/F568 bodies.

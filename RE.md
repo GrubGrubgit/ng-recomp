@@ -57,9 +57,15 @@ walls (room 0 full + room-1 entry), traps=0. Counts below are that run.
 - Room 0 table at +0x0000 (80 ptrs LE, 0x8DD4 0x8DE1 0x8DEE ... climbing to
   0x927F); room 1 table at +0x0200 (0x97FA 0x97FE 0x9802 ... 0x99C5).
 - Same table shape, different pool base: per-room record pools.
-- Second pair: +0x0400 / +0x0500 blocks mirror the same way (counts match
-  room pair: 2330/4560/1100/1976/3566/1746 ...). Likely headers or
-  spawn-list heads for the same two rooms.
+- Second pair CLOSED 2026-12-03 (PC-logged census): +0x0400/+0x0500 are
+  kind-indexed SPRITE-frame pointer tables (2 bytes each). Consumers:
+  NMI setup b7_LF0B7 (Y=(zp$83)<<1, -> zp$30-$33) and main-thread
+  b7_LDC8A (Y=(slot $04CD)<<1, same zp). +0400/+0500 (n=2202) + sub
+  entries +0404/+0504 (n=216), +0406/+0506 (n=201) map to sprite data
+  blocks at +0x0B38 (n=2200), +0x0B52 (n=216), +0x0B62 (n=201): table
+  entry k -> data block k. First byte read by LF0B7@f0e8 (count),
+  following bytes cycle b7_LF786/F7A7/F7D3 (3-byte groups, OAM build).
+  +045C-045F/+055C-055F (n=941/932, LDC8A) = later entries same table.
 - Singletons +0x0600-0x06DF, +0x0700/0760/07C0/0820/0880 (2 hits each),
   +0x08E0-0x090E, +0x0B52-0x0BC7 (45+60 cells, 18k+63k hits): area
   headers / checkpoint / exit data. 0x0B8C-0x0BC7 is the hottest data
@@ -67,7 +73,22 @@ walls (room 0 full + room-1 entry), traps=0. Counts below are that run.
 - Pack shape: ngrooms.js room = {tableBase, poolBase, nPtr, records}.
   Table bounds + pool span are exact; record layout is D4.
 
-### D4. Room record samples (format OPEN, type-tagged)
+### D4. Room record samples (parser skeleton FOUND, fields OPEN)
+
+- CONSUMER: b7_entry_F10F reads room pointer tables bank2 +0x0000
+  (room 0: +0x000A-0x003B sampled, n=645..25) and +0x0200 (room 1:
+  +0x020A-0x023B, same cadence) via a 16-bit cursor at zp $17/$18
+  (scroll-derived). Entry = 2-byte record-pool pointer -> zp $30/$31
+  (F12E/F133), second word -> zp $32/$33 (F145/F14A); cursor advance
+  via zp $00/$01 math (F13C-F142). Slot $0440+X splits to zp $34
+  (bits E0, record-type) and $35 (bits 03, variant); $0460+X -> $36,
+  $0480+X-8 -> $37; then pool bytes via zp$30+Y -> zp $3A/$38 with
+  accumulate loop F17A. So: table entry (2B pool ptr) + per-slot
+  type/variant ($0440 bits) + pool record bytes. Field split of the
+  record bytes (x/y/kind/params) still OPEN; next: correlate pool
+  bytes (room0 0x0DD4, room1 0x17FA) with spawn scrolls.
+  Room tables are read ONCE-ish per entry per pass (n=645 max over
+  K=4500), not per-frame: the walker advances with scroll.
 
 - Room0 pool 0x0DD4: 04 c2 f8 e8 c0 00 e8 ca f8 f8 c8 00 f8 |
   04 c2 f8 e8 c0 00 e8 ce f8 f8 cc 00 f8 | 05 c2 f9 e8 c4 01 e8 ...
@@ -84,22 +105,37 @@ walls (room 0 full + room-1 entry), traps=0. Counts below are that run.
   0x3300-0x3302: 3471. Over 12000 walls: read ~2 of 3 frames.
 - Values at 0x3300: 0a 0a 14 0a 0a 10 10 0a 14 14 ... (nibbles 0a/0c/14/16).
 - Scattered singletons 0x3340-0x341D + 0x3400-0x341D cluster (245/68/192/114).
-- Best model: per-slot or per-kind scan stride (compare BM slot fan).
-  OPEN: map slot index -> cell via PC-logged census.
+- CLOSED consumers 2026-12-03: polled by b7_LE07B@e07e (cells
+  +3305/+3315-3318, n=856/383/380/150/149) and b7_LE15A@e15a
+  (+3306-3307/+3319-331D, n=432/315/242/62/37). Two sites = actor
+  scan + area scan. Bank0 +0x3400 region (0xB400) is read BOTH as
+  per-kind defense (LDE9E, Y=kind, SBC chain with $8A) and as 2-byte
+  pointers by b7_LF0F3 (Y=A<<1 -> zp $2B/$2C); small table, dual use.
 
-### D6. Bank1 regions
+### D6. Bank1 regions (consumers MAPPED 2026-12-03)
 
-- +0x0000-0x0053 (84 cells, 15180 hits): hottest per-frame table.
-- +0x00A8-0x011B (116 cells, 6808), +0x0134-0x015F (44, 1388).
-- +0x2000-0x20C7 (200 cells, 6072), +0x3000-0x3031 (50, 3036),
-  +0x340A-0x347D (116, 282). Small runs +0x0080-0x00A3, +0x0120-0x016B.
-- OPEN: function split (base table vs area blocks).
+- +0x0000-0x0053: walked by b7_entry_F568 (4-PC unrolled dword reads
+  f580/f586/f58c/f592; n=289 head, tailing off = length-prefixed
+  walk). Same walker covers +0x0020/+0x0030s/+0x00B8-0x00E0 (n=67..24).
+- +0x2000-0x20C7 + +0x3000-0x3031 + +0x340A-0x347D: b7_LF53E
+  (f542/f566/f55e; n=89..26). Base table vs area blocks = F568 vs
+  LF53E split. Bank5 mirrors the pattern: 3-byte-group consumer
+  rotation entry_8025/L805D/L8067 over +0B97-0BB8/+1090-10AC (n=295/
+  181), hot loop cells +03E2/+03E3 (n=1924/2836, L802A/L8067).
 
 ### D7. Bank0 head tables (OPEN)
 
 - +0x0000-0x0191: 402 contiguous cells, 4392 hits. +0x2430-0x2493:
-  100 cells, 3108 hits. Sparse singles +0x2C30-0x3200 (one hit each,
+  100 cells, 3108 hits, consumer b7_LF603@f618/f620 (n=44/24/22).
+  Sparse singles +0x2C30-0x3200 (one hit each,
   area-entry reads), +0x3000-0x310B twin 12B blocks, +0x3FE0.
+  Bank2 area headers: +0x0600/+0x08E0 (b7_LE625, n=1069) with
+  followers b7_LF62D (n=181-223), +0x0634-0x06BD/+0x0AE5 (b7_LE254),
+  +0x06CE/+0x0B10 (b7_LD9EB/LDA0B), +0x1B48 (b7_D8D5, n=1648),
+  +0x1D7A+ sweep (b7_LE595, n=750, 27+ cells). LE625 = area setup.
+  Method: runtime.h RD() census (bankhist[8][16K] + first-PC,
+  exec-bank-tracked; MMC commit ring 4096 with PC), wasm K=4500 skip
+  run; scripts tools/ng-census{,2,3}.mjs (scratch/census_patch.py).
 
 ### D8. Bank7 dispatch core (code-adjacent hot reads)
 
