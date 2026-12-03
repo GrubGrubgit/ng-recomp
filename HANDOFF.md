@@ -1144,3 +1144,54 @@ Runs dir pruned 313M->70M (kept v41/41m/42/42m/48/54/74-92, t26a, tgr).
   offsetting all wall labels by 2 permanently (states otherwise in lockstep, proven by
   presnap2-hash chains). FR-aligned compare showed phantom 4-6B audio/counter diffs.
 - OPEN (correctness vs HW): adjudicate boot-window NMI gating on accurate core (Mesen leg).
+
+## 2026-12-03 - boot NMI gating ADJUDICATED vs Mesen HW truth (no code change)
+- HW truth (Mesen accurate core, ng-bootnmi.mjs, per-frame fnv+changed-count,
+  _mesen_ram/_mesen_ramsize=2048): NMI-heartbeat bytes BF/301/306/347/394 advance
+  EVERY frame 3..260+ through boot AND the START transition. No skips: HW fires
+  one NMI per vblank, including the PPU-setup window.
+- Native (work/ng-bootadj/ scratch TU with every-NMI dump; repos untouched):
+  ng_start window = 660 NMIs over 664 walls, ZERO dupes, skips exactly
+  [NMI#5: walls 5-6] + [NMI#202: walls 204-205] (eng_snap_gcc.bin and
+  eng_snap_clang.bin identical footers; gcc-O0 vs clang-O1 agree, x86 codegen
+  ruled out). reg2000 uniq {b0,b1} all window: gating is NOT $2000.7-clear,
+  it is the lift vblank-edge/poll race in runtime.h (no dot-exact suppression).
+- Wasm (shipped ng.wasm -O1 AND rebuilt build/ng-O0.wasm): IDENTICAL maps,
+  660 rows over walls 1..664, 12 skip-walls {2,5,6,7,20,33,46,59,201,204,205,206}
+  + 8 no-op duplicate-NMI walls (e.g. 3, 8); trap-free. Target/glue-level
+  difference, NOT optimization (ng-wallmap.mjs vs ng-wallmap0.mjs same output).
+- CORRECTION to the parity section above: there are no effective spurious NMIs.
+  RAM is BIT-EXACT by NMI ordinal in every comparison (wasm==native K=40 boot
+  and K=600 parity); extra/dupe handler runs are RAM-no-ops. Different
+  no-op/dupe/skip placement only; benign for state parity and gameplay/video;
+  impact if any is APU-timing only.
+- Long skip run (native, skip9000.tape, 9000 NMIs, eng_snap.bin): walls 1..9006
+  spanned (6 skip-walls: 5-6, 304-305, 604, 850), 0 dupes. Events (0-indexed
+  nmi): lives 0->2 @nmi844/wall851 (play starts), 2->1 @nmi4748/wall4755
+  (death #1), timer refill 104->150 @nmi5222/wall5229; score $60 NEVER moves.
+- 8999 divergence (mesen-skip-ram-{3100,5000,7000,8999}.bin + wasm/native trajs):
+  Mesen $60=[00,00,02,04] (score 0/0/200/400), $63 timer=[130,149,145,113],
+  $76 lives=[02,01,00,00], 6D=00 at all four dumps (screen-1 entered ~f5180
+  @scroll 0x114, lost again -> P-00 by 8999). Lifts: score 0 throughout, stuck
+  P-01. Death #1 coincides within ~10f on all three engines (Mesen 2->1
+  ~f4751-4760 @scroll 0x392; wasm ~f4741-4750 @0x35c; native nmi4748/w4755).
+  Divergence opens in POST-RESPAWN COMBAT (Mesen kills + dies again; lifts
+  kill nothing, wasm never dies again), not boot/movement/phase. Hypothesis
+  (UNPROVEN): lift NMI skip/dupe pattern desyncs enemy updates (D3: NMI
+  b7_LF0B7 touches sprite tables); inputs-by-index identical (tape
+  piecewise-constant, shifts do not change consumed pads).
+- NEXT: actor-RAM forensics on death #1 (OAM/$0440 killer ID+positions) +
+  Mesen first-kill window (score 0->200) vs lifts at same ordinals; then rule
+  emulation bug (damage/AI timing) vs accept-and-document chaos.
+- Side-finding (NOTED, not chased): lift NESPAL is FCEUX-style, Mesen default
+  differs (grey-blue vs orange bricks, purple vs pink HUD; white text matches
+  -> emphasis likely off). Cosmetic, all-4-games blast radius, needs user call.
+- 8-row vertical playfield offset at 3100 (Mesen row-y vs ours y+8) stands as
+  the separate scroll/camera-timing item.
+
+## 2026-12-03 - 8999 divergence CLOSED: NMI S-drift corrupts LE409 death-cinema loop (mechanism + causal proof)
+- Respawn path: LE3E8 (lives--, HP=$10, $0600=$23 jingle, $83=$14) -> LSR $64 -> X=$BE(190) -> LE409 -> F8F0 -> EAC1 (timer=[$AFB0+X]) -> E902. LE409 = 190 iters of (PHA; LF104 [$1F.7 NMI-sync]; LF5A2 [sprite-0 clear+set]; EB64 [sound]; PLA; DEX; BNE).
+- Instrumented native TU (dbg.c): LE409-ENTRY wall=4755 X=BE S=BB correct; EAC1-REFILL wall=5229 le409iters=473 (not 190). NMI-S-DRIFT in window: w=4756 S B8->BE (+6), w=4937 BE->C2 (+4), w=4973 C2->C6 (+4), all at b7_LF104. Wall<->nmi offset 7 maps these EXACTLY onto the 3 ff-reloads (nmi4749/4930/4966; 1+181+36+255=473). Input-gating ruled out (START/A/B mash: refill unmoved).
+- Chain: sound-slot phase differs lift-vs-HW (known family) -> NMI $00F6-fan unwinds different slot counts -> net S drift (+6/+4/+4), neutral on HW -> LE409 PHA/PLA pulls wrong X (BE->FF x3) -> 473 vs 190 iters -> cinema 474w vs 191f -> +283 extra NMI ticks (RNG/slots) -> post-respawn spawns differ -> combat divergence (Mesen kills/scores/dies again; lifts sterile). S=BB->C6 across cinema; $2D/$2E mirror main A/X at NMI time (F91A stores); Y=$2F=07 constant.
+- CAUSAL TEST (fix.c, per-entry 190-cap): 7000w run reproduces Mesen - refill@4940/47 (HW f4945), kills @5170/@5430 (HW ~5176/~5436), death#2 @6415, wall5000 lv1/t149/sc0 EXACT, wall7000 lv0/t148/sc2 (HW 00/145/02). Cinema length is the SOLE combat-divergence cause. Full-8999 capped run (~/fixrun9k) in flight.
+- FIX DIRECTION: NMI S-neutrality (save/restore S across the handler; HW RTI discipline can never silently drift, so neutral is strictly more faithful; masks all stack-across-NMI fragilities game-wide) vs slot-phase root-cause (deep family). Shared-runtime blast radius (all engines + wasm rebuilds + full re-verify): needs user decision. S-drift in normal gameplay stays harmless (nothing else holds stack-critical state across NMI); LE483/LE4CA game-over ping-pong shares the pattern (game-over cinemas likely stretch too - untested).
