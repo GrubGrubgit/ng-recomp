@@ -59,7 +59,7 @@ static inline void setZN(uint8_t v) {
 }
 static uint64_t wall_no = 0;
 static uint64_t pad_wall = 0;
-static uint64_t vbl_ack_wall = (uint64_t)-1; static uint64_t ppu_mclk = 0; static uint64_t mcpu_clk = 108; static uint64_t synced_cyc = 9; static int ppu_scan = -1; static int ppu_dot = 340; static uint32_t ppu_frame = 1; static uint8_t vblank_on = 0; static uint8_t cpu_nmi = 0; static uint8_t cpu_nmi_prev = 0; static uint8_t need_nmi = 0; static uint8_t vbl_prev = 0; static uint8_t frame_pad = 0; static uint8_t presnap2_ram[2048]; static uint64_t presnap2_cyc; static uint8_t presnap2_S, presnap2_P, presnap2_A, presnap2_X, presnap2_Y; static uint16_t presnap2_pc; static uint64_t presnap2_wall = (uint64_t)-1; static int presnap2_scan, presnap2_dot; static uint8_t presnap2_vbl; static uint8_t polled_pad = 0; static uint64_t last_poll_cyc = 9; static uint64_t max_poll_gap = 0; static const char *max_gap_site = "none"; static uint64_t max_gap_wall = 0; static uint64_t max_gap_cyc = 0;
+static uint64_t vbl_ack_wall = (uint64_t)-1; static uint64_t ppu_mclk = 0; static uint64_t mcpu_clk = 108; static uint64_t synced_cyc = 9; static int ppu_scan = -1; static int ppu_dot = 340; static uint32_t ppu_frame = 1; static uint8_t vblank_on = 0; static uint8_t cpu_nmi = 0; static uint8_t cpu_nmi_prev = 0; static uint8_t need_nmi = 0; static uint8_t vbl_prev = 0; static uint8_t frame_pad = 0; static uint8_t presnap2_ram[2048]; static uint64_t presnap2_cyc; static uint8_t presnap2_S, presnap2_P, presnap2_A, presnap2_X, presnap2_Y; static uint16_t presnap2_pc; static uint64_t presnap2_wall = (uint64_t)-1; static int presnap2_scan, presnap2_dot; static uint8_t presnap2_vbl; static uint8_t polled_pad = 0; static uint8_t nmi_pad_frozen = 0; static uint64_t last_poll_cyc = 9; static uint64_t max_poll_gap = 0; static const char *max_gap_site = "none"; static uint64_t max_gap_wall = 0; static uint64_t max_gap_cyc = 0;
 static inline int in_vblank_raw(void) {
     return (cycles % CYCLES_PER_FRAME) >= (uint64_t)VBLANK_START;
 }
@@ -86,7 +86,7 @@ static inline void ppu_step(void) {
         ppu_dot = 0;
         ppu_scan++;
         if (ppu_scan > 260) { ppu_scan = -1; wall_no++; ppu_frame++; pad_wall = wall_no - 1; { int _pi; presnap2_wall = wall_no; presnap2_cyc = cycles; for (_pi = 0; _pi < 2048; _pi++) presnap2_ram[_pi] = ram[_pi]; presnap2_S = S; presnap2_P = P; presnap2_A = A; presnap2_X = X; presnap2_Y = Y; presnap2_pc = nmi_pc; presnap2_scan = ppu_scan; presnap2_dot = ppu_dot; presnap2_vbl = vblank_on; } }
-        /* wall++ moved to frame wrap (scan 260->-1): wall_no == floor(cycles/CYCLES_PER_FRAME) like tracer */ else if (ppu_scan == 241) { if (pad_sample_fn) polled_pad = pad_sample_fn(wall_no); }
+        /* wall++ moved to frame wrap (scan 260->-1): wall_no == floor(cycles/CYCLES_PER_FRAME) like tracer */ else if (ppu_scan == 241) { if (pad_sample_fn && !in_nmi) polled_pad = pad_sample_fn(wall_no); }
     }
 }
 static inline void sync_dots(void) {
@@ -99,13 +99,13 @@ static inline void sync_dots(void) {
           vblank_on = _vb;
           { uint64_t _w = cycles / (uint64_t)CYCLES_PER_FRAME;
             if (_w != wall_no) { wall_no = _w; pad_wall = wall_no - 1;
-              if (pad_sample_fn) polled_pad = pad_sample_fn(wall_no);
+              if (pad_sample_fn && !in_nmi) polled_pad = pad_sample_fn(wall_no);
               ppu_frame++;
               { int _pi; presnap2_wall = wall_no; presnap2_cyc = cycles; for (_pi = 0; _pi < 2048; _pi++) presnap2_ram[_pi] = ram[_pi]; presnap2_S = S; presnap2_P = P; presnap2_A = A; presnap2_X = X; presnap2_Y = Y; presnap2_pc = nmi_pc; presnap2_scan = ppu_scan; presnap2_dot = ppu_dot; presnap2_vbl = vblank_on; } } } }
 }
 }
 static inline void nmi_poll(const char *site); static void nmi_fire_now(uint64_t frame, const char *site) {
-    frame_pad = pad_sample_fn ? pad_sample_fn(wall_no) : 0; pad_bits = frame_pad;
+    frame_pad = pad_sample_fn ? pad_sample_fn(wall_no) : 0; pad_bits = frame_pad; nmi_pad_frozen = frame_pad;
     { uint8_t sP = P;
       uint8_t sS = S;
       in_nmi = 1;
@@ -209,7 +209,7 @@ static uint8_t RD(uint16_t a) { sync_dots();
     if (a == 0x4015) return 0;
     if (a == 0x4016) {
         if (strobe) {
-            if (pad_sample_fn) { uint8_t live = polled_pad; return live & 1; }
+            if (pad_sample_fn) { uint8_t live = in_nmi ? nmi_pad_frozen : polled_pad; return live & 1; }
             return pad_latch1 & 1;
         }
         if (pad_pos1 < 8) return (uint8_t)((pad_latch1 >> (pad_pos1++)) & 1);
@@ -253,7 +253,7 @@ static void WR(uint16_t a, uint8_t v) { sync_dots();
     if (a == 0x4016) {
         if (v & 1) {
             pad_pos1 = 0; pad_pos2 = 0;
-            if (pad_sample_fn) { uint8_t live = polled_pad; pad_latch1 = live; pad_latch2 = live; pad_bits = live; } /* P2 = same tape byte as P1, like tracer */
+            if (pad_sample_fn) { uint8_t live = in_nmi ? nmi_pad_frozen : polled_pad; pad_latch1 = live; pad_latch2 = live; pad_bits = live; } /* P2 = same tape byte as P1, like tracer */
             else { pad_latch1 = 0; pad_latch2 = 0; }
         }
         strobe = v & 1;
