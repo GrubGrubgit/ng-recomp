@@ -43,6 +43,7 @@ int ppu_latch;
 uint8_t ppu_buf;
 uint8_t oam[0x100];
 uint8_t oam_addr;
+uint8_t chr[131072];
 uint8_t scx, scy;
 int sc_latch;
 uint8_t reg2000;
@@ -200,6 +201,116 @@ static void ppu_memwrite(uint16_t a, uint8_t v) {
     }
     vram[vram_phys(a)] = v;
 }
+/* ---- pixel-accurate sprite0 hit (OAM0 vs BG overlap) ----
+   First visible scanline where sprite 0 has an opaque pixel over an
+   opaque BG pixel (x 0..255, sprite/BG left-clip honored, 8x8/8x16,
+   H/V flip, 8K/4K CHR banks from chr0/chr1/mmc_ctrl, nametable scroll
+   from scx/scy/reg2000). Mirrors the frontend render math (ng_api.c).
+   Cached per frame+state (PPU regs are stable across a spin-wait, so a
+   $2002 poll loop computes once). No overlap (OAM0 hidden, rendering
+   partly off) -> SPRITE0_CYCLE fallback keeps boot/cinema spins alive. */
+static int spr0_cache_scan = -2;
+static uint64_t spr0_cache_wall = (uint64_t)-1;
+static uint8_t spr0_cache_key[11];
+static uint64_t spr0_n_computed = 0, spr0_n_fallback = 0;
+static int sprite0_bg_opaque(int xx, int yy) {
+  int mir = mmc_ctrl & 3;
+  int base = reg2000 & 3;
+  int vx, vy, nt, tx, ty, bv;
+  if (mir == 2) {
+    vx = ((((base & 1) * 256) + scx + xx) % 512);
+    vy = ((scy + yy) % 240);
+    nt = (vx >= 256) ? 1 : 0;
+    tx = ((vx & 255) >> 3); ty = (vy >> 3);
+    bv = nt ? 1024 : 0;
+  } else if (mir == 3) {
+    vx = ((scx + xx) & 255);
+    vy = (((((base >> 1) & 1) * 240) + scy + yy) % 480);
+    nt = (vy >= 240) ? 1 : 0;
+    tx = (vx >> 3); ty = (((nt ? (vy - 240) : vy)) >> 3);
+    bv = nt ? 1024 : 0;
+  } else {
+    vx = ((scx + xx) & 255); vy = ((scy + yy) % 240);
+    tx = (vx >> 3); ty = (vy >> 3);
+    bv = (mir == 1) ? 1024 : 0;
+  }
+  {
+    int t = vram[bv + ty * 32 + tx];
+    int m8 = !(mmc_ctrl & 16);
+    int b0 = m8 ? (chr0 & 254) : chr0;
+    int b1 = m8 ? (chr0 & 254) : chr1;
+    int bb = (reg2000 & 16) ? b1 : b0;
+    int off = bb * 4096 + t * 16;
+    int lo = chr[off + (vy & 7)];
+    int hi = chr[off + (vy & 7) + 8];
+    int col = vx & 7;
+    int bit = ((lo >> (7 - col)) & 1) | (((hi >> (7 - col)) & 1) << 1);
+    return (bit != 0);
+  }
+}
+static int sprite0_hit_scan(void) {
+  uint8_t key[11];
+  int i, same, s;
+  key[0] = oam[0]; key[1] = oam[1]; key[2] = oam[2]; key[3] = oam[3];
+  key[4] = reg2000; key[5] = reg2001; key[6] = scx; key[7] = scy;
+  key[8] = chr0; key[9] = chr1; key[10] = mmc_ctrl;
+  same = (spr0_cache_wall == wall_no);
+  for (i = 0; same && i < 11; i++) if (key[i] != spr0_cache_key[i]) same = 0;
+  if (same) return spr0_cache_scan;
+  for (i = 0; i < 11; i++) spr0_cache_key[i] = key[i];
+  spr0_cache_wall = wall_no;
+  s = -1;
+  if ((reg2001 & 24) == 24) {
+    uint8_t oy = oam[0];
+    if (oy < 239) {
+      uint8_t ti = oam[1], at = oam[2];
+      int ox = oam[3];
+      int big = (reg2000 & 32) ? 1 : 0;
+      int hh = big ? 16 : 8;
+      int fx = (at & 64) ? 1 : 0, fy = (at & 128) ? 1 : 0;
+      int m8 = !(mmc_ctrl & 16);
+      int rb0 = m8 ? (chr0 & 254) : chr0;
+      int rb1 = m8 ? (chr0 & 254) : chr1;
+      int r;
+      for (r = 0; r < hh && s < 0; r++) {
+        int yy = ((int)oy) + 1 + r;
+        if (yy < 0 || yy > 239) continue;
+        {
+          int rr = fy ? (hh - 1 - r) : r;
+          int off, lo, hi, q;
+          if (big) {
+            int b4 = m8 ? (rb0 + (ti & 1)) : (((ti & 1) ? rb1 : rb0));
+            off = b4 * 4096 + ((ti & 254) + (rr >> 3)) * 16;
+          } else {
+            int sb = m8 ? rb0 : (((reg2000 & 8) ? rb1 : rb0));
+            off = sb * 4096 + ((int)ti) * 16;
+          }
+          lo = chr[off + (rr & 7)];
+          hi = chr[off + (rr & 7) + 8];
+          for (q = 0; q < 8; q++) {
+            int xx = ox + q;
+            int cc, v;
+            if (xx < 0 || xx > 255) continue;
+            if (!(reg2001 & 4) && xx < 8) continue;
+            cc = fx ? (7 - q) : q;
+            v = ((lo >> (7 - cc)) & 1) | (((hi >> (7 - cc)) & 1) << 1);
+            if (!v) continue;
+            if (!(reg2001 & 2) && xx < 8) continue;
+            if (sprite0_bg_opaque(xx, yy)) { s = yy; break; }
+          }
+        }
+      }
+    }
+  }
+  spr0_cache_scan = s;
+  return s;
+}
+static inline uint64_t sprite0_hit_cycle(void) {
+  int s = sprite0_hit_scan();
+  if (s < 0) { spr0_n_fallback++; return (uint64_t)SPRITE0_CYCLE; }
+  spr0_n_computed++;
+  return (uint64_t)((((uint64_t)(s + 1) * 341u) + 2u) / 3u);
+}
 static uint8_t RD(uint16_t a) { sync_dots();
     if (a >= 0xC000) return prg[7][a - 0xC000];
     if (a >= 0x8000) return swbank[a - 0x8000];
@@ -210,7 +321,7 @@ static uint8_t RD(uint16_t a) { sync_dots();
             uint8_t v = 0;
             { uint64_t _fc = cycles % (uint64_t)CYCLES_PER_FRAME;
             if (vblank_on) { v |= 0x80; }
-            if ((reg2001 & 0x18) && (_fc >= (uint64_t)SPRITE0_CYCLE)) { v |= 0x40; } }
+            if ((reg2001 & 0x18) && (_fc >= sprite0_hit_cycle())) { v |= 0x40; } }
             ppu_latch = 0;
             sc_latch = 0;
                         /* NOTE: no vblank clear on read (unlike HW). bit6 is sprite0 hit,
@@ -221,7 +332,8 @@ static uint8_t RD(uint16_t a) { sync_dots();
                            dynamic variant was tried and reverted: it fired at scan
                            ~38 and ate HUD text rows, so the real HW hit must come
                            from pixel overlap later than the oy-derived scan;
-                           pixel-accurate overlap is future work. */
+                           pixel-accurate overlap (OAM0 vs BG, sprite0_hit_scan); SPRITE0_CYCLE
+                           is now only the no-overlap fallback (boot/cinema spins). */
             ppu_openbus = (uint8_t)((ppu_openbus & 0x1F) | (v & 0xE0));
             return (uint8_t)(v | (ppu_openbus & 0x1F));
         }

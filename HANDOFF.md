@@ -1200,3 +1200,10 @@ Runs dir pruned 313M->70M (kept v41/41m/42/42m/48/54/74-92, t26a, tgr).
 - nmi_fire_now now restores S when the handler leaves it drifted (NMI-S-RESTORE log line keeps the old site info).
 - Proof on skip run: refill back at 4945-class (Mesen 4945), combat kills return, all four adjudication walls exact.
 - Room-1 winner under fixed engine is sweep_h21 (exit wall8393, lives1); testgame41 retired.
+
+## 2026-12-04 - Pixel-accurate sprite0 hit SHIPPED (was future work)
+- $2002 bit6 now from OAM0-vs-BG overlap (8x8/8x16, flip, left-clip, 4K/8K CHR banks via chr0/chr1/mmc_ctrl, scroll/mirror via scx/scy/reg2000), cached per frame+state; SPRITE0_CYCLE kept as no-overlap fallback (3 fallbacks in 3.3M boot reads).
+- Measured (native SPR0 probe, skipcin tape): boot storm scan 31 (oy=0F), title scan 144 (oy=80), stage 1-1 split scan 54 (fixed model: 53; gap rows 48-55 hold, Mesen rows 0-24 + gaps pixel-exact).
+- Proof: 4-wall triples Mesen-exact (3100:[2,130,0] 5000:[1,149,0] 7000:[0,145,2] 8999:[0,113,4]), room-1 exit f=8386 unchanged, full NG battery green (parity/a/apu/dmc/rooms/songs/stats/d7/editor/skip/playtest/batts2/room1/mesen-ng, ng.wasm d6fbb32a).
+- One benign residue: sound-RAM $06BA (X=3 slot byte) differs old-vs-new at 3100 from the 52-82c spin-exit shift; gameplay + APU suites unaffected (same slot-phase family as the HW difference).
+- tgr/ keeps its vendored legacy runtime.h (frozen room-1 tape runner, unaffected).

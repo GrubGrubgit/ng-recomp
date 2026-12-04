@@ -107,6 +107,7 @@ static void *eng_thread(void *u) {
         printf("TRAP-DURING-RUN wall=%llu nmis=%d\n",(unsigned long long)wall_no,nmi_seen);
     } else {
         printf("target frames reached: nmis=%d wall=%llu traps=%d\n",nmi_seen,(unsigned long long)wall_no,trap_count);
+        printf("spr0 reads-computed=%llu reads-fallback=%llu\n",(unsigned long long)spr0_n_computed,(unsigned long long)spr0_n_fallback);
     }
     return (void *)(long)rc;
 }
@@ -121,6 +122,7 @@ int main(int argc, char **argv) {
     uint8_t hdr[16];
     if (fread(hdr,1,16,rf)!=16||memcmp(hdr,"NES\032",4)!=0){printf("bad rom\n");return 2;}
     for (int i=0;i<8;i++) if(fread(prg[i],1,0x4000,rf)!=0x4000){printf("short rom\n");return 2;}
+    if(fread(chr,1,131072,rf)!=131072){printf("short chr\n");return 2;}
     fclose(rf);
     load_tape(tapep);
     tweaks_from_rom();
