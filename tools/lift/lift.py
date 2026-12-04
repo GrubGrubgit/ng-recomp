@@ -871,7 +871,19 @@ for raw in lines:
             out.append('nmi_poll("%s");' % _caller)
             out.append(_jsrcyc)
             for _l in _jsrpush: out.append(_l)
-            out.append(_callee + '();')
+            # UNWIND-SITE (NG 84D7 gate fix): the sound gate JSR hands control
+            # to an indirect vector (JMP (F6)) whose 84D7 handler eats its
+            # return address (PLA/PLA + RTS) to exit the 82CD note loop and
+            # continue at OUR caller. A plain call/return would spuriously
+            # execute the gate fallthrough (BPL/82DB/82E2) and voice slots.
+            # NOTE: scoped to win_L837A only. A general S-mismatch check on
+            # every JSR site is semantically identical for balanced callees
+            # but perturbs clang TCO on this TU and overflows the wasm stack
+            # (ng-skip), so it stays narrow until continuations go musttail.
+            if _callee == 'win_L837A':
+                out.append('{ uint8_t _uw_s = S; ' + _callee + '(); if (S != _uw_s) return; }')
+            else:
+                out.append(_callee + '();')
             out.append('S = (uint8_t)(S + 2);')
             if cur_addr is not None:
                 try:

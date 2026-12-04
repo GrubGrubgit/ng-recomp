@@ -358,18 +358,21 @@ static uint8_t RD(uint16_t a) { sync_dots();
         return ppu_openbus;
     }
     if (a == 0x4015) return 0;
+    /* $4016/$4017 open bus: HW returns bus junk in upper bits (Mesen: 0x40
+       constant, verified $20=0x40 pad0 / 0x41 RIGHT). Bit0 stays the live
+       pad bit; NG STA's the raw byte to $20, which NMI LDA ($20),Y derefs. */
     if (a == 0x4016) {
         if (strobe) {
-            if (pad_sample_fn) { uint8_t live = in_nmi ? nmi_pad_frozen : polled_pad; return live & 1; }
-            return pad_latch1 & 1;
+            if (pad_sample_fn) { uint8_t live = in_nmi ? nmi_pad_frozen : polled_pad; return (uint8_t)((live & 1) | 0x40); }
+            return (uint8_t)((pad_latch1 & 1) | 0x40);
         }
-        if (pad_pos1 < 8) return (uint8_t)((pad_latch1 >> (pad_pos1++)) & 1);
-        return 0;
+        if (pad_pos1 < 8) return (uint8_t)(((pad_latch1 >> (pad_pos1++)) & 1) | 0x40);
+        return 0x40;
     }
     if (a == 0x4017) {
-        if (strobe) return 0;
-        if (pad_pos2 < 8) return (uint8_t)((pad_latch2 >> (pad_pos2++)) & 1);
-        return 0;
+        if (strobe) return 0x40;
+        if (pad_pos2 < 8) return (uint8_t)(((pad_latch2 >> (pad_pos2++)) & 1) | 0x40);
+        return 0x40;
     }
     if (a < 0x6000) return 0;
     if (a < 0x8000) return sram[a - 0x6000];

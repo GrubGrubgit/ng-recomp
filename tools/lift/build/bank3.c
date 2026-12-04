@@ -1794,7 +1794,7 @@ nmi_poll("b3_L82CD");
 cycles += 6;
 stk[S] = 0x82; S = (uint8_t)(S - 1);
 stk[S] = 0xD8; S = (uint8_t)(S - 1);
-win_L837A();
+{ uint8_t _uw_s = S; win_L837A(); if (S != _uw_s) return; }
 S = (uint8_t)(S + 2);
 nmi_pc = 0x82D9;
 nmi_poll("b3_L82CD");
