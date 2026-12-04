@@ -150,7 +150,8 @@ static inline void nmi_poll(const char *site); static void nmi_fire_now(uint64_t
       nmi_poll("auto");
       if (nmi_fire_fn) nmi_fire_fn();
       in_nmi = 0;
-      if (S != sS) fprintf(stderr, "NMI-S-DRIFT w=%llu %02X->%02X at %s\n", (unsigned long long)wall_no, sS, S, site);
+      /* S-NEUTRALITY: a correct NMI handler leaves S as found (HW-observed); never propagate emulator-side imbalance. */
+      if (S != sS) { fprintf(stderr, "NMI-S-RESTORE w=%llu %02X->%02X at %s\n", (unsigned long long)wall_no, sS, S, site); S = sS; }
       P = sP; }
     if (nmi_log_fn) nmi_log_fn(site, frame);
 }

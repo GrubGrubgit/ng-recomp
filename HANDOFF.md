@@ -1195,3 +1195,8 @@ Runs dir pruned 313M->70M (kept v41/41m/42/42m/48/54/74-92, t26a, tgr).
 - Chain: sound-slot phase differs lift-vs-HW (known family) -> NMI $00F6-fan unwinds different slot counts -> net S drift (+6/+4/+4), neutral on HW -> LE409 PHA/PLA pulls wrong X (BE->FF x3) -> 473 vs 190 iters -> cinema 474w vs 191f -> +283 extra NMI ticks (RNG/slots) -> post-respawn spawns differ -> combat divergence (Mesen kills/scores/dies again; lifts sterile). S=BB->C6 across cinema; $2D/$2E mirror main A/X at NMI time (F91A stores); Y=$2F=07 constant.
 - CAUSAL TEST (fix.c, per-entry 190-cap): 7000w run reproduces Mesen - refill@4940/47 (HW f4945), kills @5170/@5430 (HW ~5176/~5436), death#2 @6415, wall5000 lv1/t149/sc0 EXACT, wall7000 lv0/t148/sc2 (HW 00/145/02). Cinema length is the SOLE combat-divergence cause. Full-8999 capped run (~/fixrun9k) in flight.
 - FIX DIRECTION: NMI S-neutrality (save/restore S across the handler; HW RTI discipline can never silently drift, so neutral is strictly more faithful; masks all stack-across-NMI fragilities game-wide) vs slot-phase root-cause (deep family). Shared-runtime blast radius (all engines + wasm rebuilds + full re-verify): needs user decision. S-drift in normal gameplay stays harmless (nothing else holds stack-critical state across NMI); LE483/LE4CA game-over ping-pong shares the pattern (game-over cinemas likely stretch too - untested).
+
+## 2026-12-04 S-NEUTRALITY FIX SHIPPED
+- nmi_fire_now now restores S when the handler leaves it drifted (NMI-S-RESTORE log line keeps the old site info).
+- Proof on skip run: refill back at 4945-class (Mesen 4945), combat kills return, all four adjudication walls exact.
+- Room-1 winner under fixed engine is sweep_h21 (exit wall8393, lives1); testgame41 retired.
