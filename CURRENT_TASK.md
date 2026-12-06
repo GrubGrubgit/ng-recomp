@@ -472,3 +472,22 @@ NEXT differential 1-2c: free-running DMC grid dues boot plus k432 independent of
 - PLOG (P1b + stderr trace, NMI 150-200): 8 pending-at-poll events; NMI-177 cnt=9 mg=3 stale-pend confirmed. In 3c at least one opcode fetch always occurs, so Mesen never holds pending into the poll there.
 - P3 (repo runtime.h copy, ONLY change: 20 probe statements cycles+/-N become dmc_pend_cyc-/+N, same conditions): full any% 39100 clean (FULL-first K3459 text-62, masked 0 all checkpoints), dmg 39460 clean (FULL-first K18584 text-62, K2000 1-addr transient, masked 0). Battery-IDENTICAL to tuned with zero global-cycle disturbance. Corrections are now DMC-phase-local (persist only to next grid rephase, then wipe - strictly safer than global shifts).
 - NEXT: pac P3 full in flight; then port P3 into repo runtime.h (20-line change, relabel TEMP->PHASECAL), journal RE.md D9, full battery + suites re-verify, commit. 0.6.2 shipped tuned model stands (P3 behaviorally identical on all 3 movies). Z2 parked.
+
+## 2026-12-06 0.6.3 SHIPPED (P3 wasm; all green)
+- ng.wasm rebuilt (build_ng.sh, P3 runtime, 1120140 B) + wasm-smoke 4/4 (ng 129 exports). NG-A browser test skipped (device chromedriver session-create broken, env-only). Packaging: make-www 0.6.3, mk-page-zip 70 files rev dd2432e, litterbox mirror, workspace src/bm + README + preview boot verify (www v0.6.3 dd2432e). Commits: frontend dd2432e (VERSION), root CHANGELOG (local-only, no remote). Tag v0.6.3 pushed; release live + BM-Web.apk 1795874 B attached; Pages master run success.
+- PLOG full-any dataset (2439 pending-at-poll events, P3 tree): margins uniform 3..16 (checkpoint-delay distribution), 175 natural mg==5 fires incl 487/970, 20 probe sites (10 suppress/10 missing). Confirms: 2200+ no-fire agreements, skip = first-read-after-due (rc-grid==2), SUPPRESS = our due late vs Mesen (served pre-poll at unmodeled read), MISSING = our due early. Wander = zero-mean (+/-2c over 39k frames, no cumulative drift => OAM/grid rates exact); prime suspect = parity slips at checkpoint-quantized triggers (steal costs 3/4 verified identical to Mesen by source trace; Mesen trigger parity unknowable without cycle traces).
+- NEXT: fit slip model from PLOG data (correlate slips with OAM/NMI phase); NMI +9c / main -12c systematics audit; shrink 20-site table. Z2 parked.
+
+## 2026-12-06 GOAL CORRECTION (user, applies to all 4 ports)
+- TAS movies = traversal tool only, not the target (TAS play is non-representative, incomplete coverage).
+- End goal: fully correct ports — normal user play identical unless enhancements on.
+- Consequence: movie-green is not acceptance. DMC-vs-pad fix must be principled + general (Mesen-faithful halt, per-cycle servicing, all 4 games), not the NG tape-calibrated table. Dropped APU/DMC writes in BM/FQ/JTS are a real-play correctness gap.
+- NEXT changed: shared DMC service (NG model minus table) ported to BM/FQ/JTS runtimes (per-game files: 270/272/291 lines vs NG 703); BM first (stream path enables DMC $1F); test = DMC-on under normal-play inputs vs oracle, not TAS.
+
+## 2026-12-06 CORRECTION: NG is MMC1, not MMC3
+- ng-usa.nes iNES header: mapper 1, 8x16KB PRG + 16x8KB CHR. NG runtime has mmc_shift/mmc_count/mmc_ctrl (serial-shift model). All four ports are MMC1 — no mapper difference justifies separate runtimes.
+
+## 2026-12-06 RUNTIME-DIVERGENCE CLASSIFICATION (all four runtimes, device-verified)
+- BM/FQ/JTS: 12-35 diff lines total. Buckets: (a) header comment; (b) lift accommodations — FQ b5_unwind/b6_tailchain, JTS jts_unwind + b4_rewind setjmp (per-game 6502 idioms, belong in per-game hooks not core); (c) JTS leftover experiment debris — wall==2 NMI skip (EXP-A) + if(0)-neutered presnap; (d) CONTRADICTORY hw-model tunings, at most one right each: frame-boundary snap (BM scan-240 vs FQ/JTS wrap-260), pad_latch2 (BM/JTS zero vs FQ mirror-pad1 — FQ DOES RD $4017 at gen/bank7.c:621 so this is live), PPU power-on init (BM -1/340 vs JTS 22/0).
+- NG (703 lines): same skeleton + TAS-harness globals (tas_pads/mes_poll1-2, dormant when NULL) + DMC service + 20-site PHASECAL table. Shipped vendor_ng/runtime.h confirmed to carry both (line 457 PHASECAL517probe) — tech debt under corrected goal, not the fix.
+- Unification plan: single core; (b)->per-game hooks; (c)->delete; (d)->resolve each against Mesen/HW truth on all 4 games; NG table->principled DMC service; harness globals out of ship binary.
