@@ -664,6 +664,7 @@ for raw in lines:
     arg = parts[1].strip() if len(parts) > 1 else ''
     _cls = cyc_pre(op, arg)
     _body0 = len(out)
+    _skip_cls = False
     if op == 'ldx' and arg.startswith('#'):
         _tw = TWEAK_IMM.get((banknum, cur_addr if cur_addr is not None else -1))
         if _tw is not None and _tw[0] == 'ldx':
@@ -729,11 +730,32 @@ for raw in lines:
     elif op == 'clv':
         out.append('P = (uint8_t)(P & 0xBF);')
     elif op == 'stx':
-        out.append(wr_of(arg, 'X'))
+        if split_mem(arg)[1] == '0x4015':
+            out.append('sync_dots(); dmc_poll();')
+            out.append('cycles += 3; sync_dots();')
+            out.append('dmc_apply_4015(X);')
+            out.append('cycles += 1; sync_dots();')
+            _skip_cls = True
+        else:
+            out.append(wr_of(arg, 'X'))
     elif op == 'sty':
-        out.append(wr_of(arg, 'Y'))
+        if split_mem(arg)[1] == '0x4015':
+            out.append('sync_dots(); dmc_poll();')
+            out.append('cycles += 3; sync_dots();')
+            out.append('dmc_apply_4015(Y);')
+            out.append('cycles += 1; sync_dots();')
+            _skip_cls = True
+        else:
+            out.append(wr_of(arg, 'Y'))
     elif op == 'sta':
-        out.append(wr_of(arg, 'A'))
+        if split_mem(arg)[1] == '0x4015':
+            out.append('sync_dots(); dmc_poll();')
+            out.append('cycles += 3; sync_dots();')
+            out.append('dmc_apply_4015(A);')
+            out.append('cycles += 1; sync_dots();')
+            _skip_cls = True
+        else:
+            out.append(wr_of(arg, 'A'))
     elif op == 'and':
         out.append('{ uint8_t _m = %s; A = (uint8_t)(A & _m); setZN(A); }' % (imm_of(arg) if arg.startswith('#') else rd_of(arg)))
     elif op == 'eor':
@@ -974,6 +996,12 @@ for raw in lines:
     if op in LOAD_SWAP_OPS and not arg.startswith('#'):
         _fetch = [c for c in _cls if '_cycpp =' in c]
         _rest = [c for c in _cls if '_cycpp =' not in c]
+        if any('RD(0x4016)' in c for c in _body):
+            # $4016 poll read: HW-faithful post-read tail. The DMC model
+            # (runtime.h dmc_service) is calibrated to S_post = data+4 with
+            # mg == rc-pend; servicing must happen here, 4 cycles after the
+            # data read, not at the read. Verified 1:1 vs Mesen (D9).
+            _rest = ['cycles += 1; sync_dots(); cycles += 1; sync_dots(); cycles += 1; sync_dots(); cycles += 1; sync_dots(); dmc_service(0x4016);']
         out.extend(_fetch)
         out.extend(_body)
         out.extend(_rest)
@@ -987,7 +1015,7 @@ for raw in lines:
         out.append('nmi_poll("%s_%s");' % (bank, cur))
     else:
         out.extend(_body)
-        out.extend(_cls)
+        out.extend([] if _skip_cls else _cls)
         if cur_addr is not None:
             try:
                 _npc_succ = (cur_addr + op_len(op, arg)) & 0xFFFF
