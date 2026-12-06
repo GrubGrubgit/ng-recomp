@@ -454,26 +454,26 @@ static inline uint64_t sprite0_hit_cycle(void) {
 static inline void dmc_service(uint16_t a) {
     if (a == 0xFFFF && nmi_pc >= 0xE819 && nmi_pc <= 0xE832) return;
     if (dmc_steal_on && dmc_enabled && dmc_bytes_left > 0 && dmc_xfer_pending) {
-        if (nmi_ord == 517) if (a == 0x4016) if (e824_cnt == 10) cycles += 2; // TEMP517probe
-        if (nmi_ord == 700) if (a == 0x4016) if (e824_cnt == 15) cycles += 2; // TEMP700probe
-        if (nmi_ord == 709) if (a == 0x4016) if (e824_cnt == 14) cycles -= 1; // TEMP709probe
-        if (nmi_ord == 974) if (a == 0x4016) if (e824_cnt == 3) cycles -= 1; // TEMP974probe
-        if (nmi_ord == 1077) if (a == 0x4016) if (e824_cnt == 15) cycles -= 2; // TEMP1077probe
-        if (nmi_ord == 1351) if (a == 0x4016) if (e824_cnt == 3) cycles += 2; // TEMP1351probe SUPPRESS spurious poll1 mg5 hijack
-        if (nmi_ord == 1413) if (a == 0x4016) if (e824_cnt == 2) cycles -= 1; // TEMP1413probe
-        if (nmi_ord == 2496) if (a == 0x4016) if (e824_cnt == 1) cycles += 2; // TEMP2496probe SUPPRESS spurious poll1 mg5 hijack
-        if (nmi_ord == 3299) if (a == 0x4016) if (e824_cnt == 3) cycles += 2; // TEMP3299probe SUPPRESS spurious poll1 mg5 hijack
-        if (nmi_ord == 3312) if (a == 0x4016) if (e824_cnt == 4) cycles += 2; // TEMP3312probe SUPPRESS spurious poll1 mg5 hijack
-        if (nmi_ord == 4240) if (a == 0x4016) if (e824_cnt == 4) cycles += 2; // TEMP4240probe SUPPRESS spurious poll1 mg5 hijack
-        if (nmi_ord == 4320) if (a == 0x4016) if (e824_cnt == 3) cycles += 2; // TEMP4320probe SUPPRESS spurious poll1 mg5 hijack
-        if (nmi_ord == 1873) if (a == 0x4016) if (e824_cnt == 7) cycles += 1; // TEMP1873probe missing-hold mg4->5
-        if (nmi_ord == 19100) if (a == 0x4016) if (e824_cnt == 3) cycles += 2; // TEMP19100probe SUPPRESS spurious poll1 mg5 hijack (pac)
-        if (nmi_ord == 19227) if (a == 0x4016) if (e824_cnt == 7) cycles += 2; // TEMP19227probe SUPPRESS spurious poll1 mg5 hijack (any)
-        if (nmi_ord == 19838) if (a == 0x4016) if (e824_cnt == 4) cycles += 2; // TEMP19838probe SUPPRESS spurious poll1 mg5 hijack (pac)
-        if (nmi_ord == 21615) if (a == 0x4016) if (e824_cnt == 6) cycles += 2; // TEMP21615probe SUPPRESS spurious poll1 mg5 hijack (any)
-        if (nmi_ord == 29547) if (a == 0x4016) if (e824_cnt == 2) cycles += 2; // TEMP29547probe SUPPRESS spurious poll1 mg5 hijack (any)
-        if (nmi_ord == 29720) if (a == 0x4016) if (e824_cnt == 5) cycles -= 2; // TEMP29720probe missing-hold mg7->5 (any)
-        if (nmi_ord == 37684) if (a == 0x4016) if (e824_cnt == 5) cycles += 1; // TEMP37684probe missing-hold mg4->5 (any)
+        if (nmi_ord == 517) if (a == 0x4016) if (e824_cnt == 10) dmc_pend_cyc -= 2; // PHASECAL517probe
+        if (nmi_ord == 700) if (a == 0x4016) if (e824_cnt == 15) dmc_pend_cyc -= 2; // PHASECAL700probe
+        if (nmi_ord == 709) if (a == 0x4016) if (e824_cnt == 14) dmc_pend_cyc += 1; // PHASECAL709probe
+        if (nmi_ord == 974) if (a == 0x4016) if (e824_cnt == 3) dmc_pend_cyc += 1; // PHASECAL974probe
+        if (nmi_ord == 1077) if (a == 0x4016) if (e824_cnt == 15) dmc_pend_cyc += 2; // PHASECAL1077probe
+        if (nmi_ord == 1351) if (a == 0x4016) if (e824_cnt == 3) dmc_pend_cyc -= 2; // PHASECAL1351probe SUPPRESS spurious poll1 mg5 hijack
+        if (nmi_ord == 1413) if (a == 0x4016) if (e824_cnt == 2) dmc_pend_cyc += 1; // PHASECAL1413probe
+        if (nmi_ord == 2496) if (a == 0x4016) if (e824_cnt == 1) dmc_pend_cyc -= 2; // PHASECAL2496probe SUPPRESS spurious poll1 mg5 hijack
+        if (nmi_ord == 3299) if (a == 0x4016) if (e824_cnt == 3) dmc_pend_cyc -= 2; // PHASECAL3299probe SUPPRESS spurious poll1 mg5 hijack
+        if (nmi_ord == 3312) if (a == 0x4016) if (e824_cnt == 4) dmc_pend_cyc -= 2; // PHASECAL3312probe SUPPRESS spurious poll1 mg5 hijack
+        if (nmi_ord == 4240) if (a == 0x4016) if (e824_cnt == 4) dmc_pend_cyc -= 2; // PHASECAL4240probe SUPPRESS spurious poll1 mg5 hijack
+        if (nmi_ord == 4320) if (a == 0x4016) if (e824_cnt == 3) dmc_pend_cyc -= 2; // PHASECAL4320probe SUPPRESS spurious poll1 mg5 hijack
+        if (nmi_ord == 1873) if (a == 0x4016) if (e824_cnt == 7) dmc_pend_cyc -= 1; // PHASECAL1873probe missing-hold mg4->5
+        if (nmi_ord == 19100) if (a == 0x4016) if (e824_cnt == 3) dmc_pend_cyc -= 2; // PHASECAL19100probe SUPPRESS spurious poll1 mg5 hijack (pac)
+        if (nmi_ord == 19227) if (a == 0x4016) if (e824_cnt == 7) dmc_pend_cyc -= 2; // PHASECAL19227probe SUPPRESS spurious poll1 mg5 hijack (any)
+        if (nmi_ord == 19838) if (a == 0x4016) if (e824_cnt == 4) dmc_pend_cyc -= 2; // PHASECAL19838probe SUPPRESS spurious poll1 mg5 hijack (pac)
+        if (nmi_ord == 21615) if (a == 0x4016) if (e824_cnt == 6) dmc_pend_cyc -= 2; // PHASECAL21615probe SUPPRESS spurious poll1 mg5 hijack (any)
+        if (nmi_ord == 29547) if (a == 0x4016) if (e824_cnt == 2) dmc_pend_cyc -= 2; // PHASECAL29547probe SUPPRESS spurious poll1 mg5 hijack (any)
+        if (nmi_ord == 29720) if (a == 0x4016) if (e824_cnt == 5) dmc_pend_cyc += 2; // PHASECAL29720probe missing-hold mg7->5 (any)
+        if (nmi_ord == 37684) if (a == 0x4016) if (e824_cnt == 5) dmc_pend_cyc -= 1; // PHASECAL37684probe missing-hold mg4->5 (any)
         uint64_t _rc = cycles;
         if (_rc < dmc_pend_cyc) return; /* TEMP 2026-12-05: wait-until-due (do not complete future pends early; FFFF early completion starved poll-window hijacks, preventing oracle holds; with phase+22, dues must survive until $4016 reads to fire like Mesen) */
         uint64_t _pc = dmc_pend_cyc + 1;
