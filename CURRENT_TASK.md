@@ -600,3 +600,10 @@ NEXT differential 1-2c: free-running DMC grid dues boot plus k432 independent of
 - TIMEBASE->2 committed: recomp 5ff4601 (BM parity ALL-GREEN 600+4500; vs-TB0 fixed HW-real odd/even phase offset from frame 2, healthy), fq-recomp baea657 (FQ-a ALL-GREEN, ram bit-exact), jts-recomp b274504 (JTS-a ALL-GREEN, ram bit-exact). Lift tests PASS all; wasms rebuilt (-O0/1.2M/1.6M).
 - NG unification (35b8464): STROBE_LATCH2 1->0, SRAM_GATE 0->1; full battery IDENTICAL (any K256 / dmg K1159 / pac K548, traps 0; no 4017 reads / no 6xxx accesses in banks). 2002_CLEAR=1 was already in tree (F3). ng.wasm rebuilt (120 traps).
 - All 4 games TB2 + CLEAR1; no push, no release. Workspace scratch/CURRENT_TASK.md F17 is the detailed record.
+
+## 2026-12-07 NMI level-invariant fix + cross-game re-verify + NG gate (bridge; workspace F18 authority)
+- nes-core b66cd1f (committed + pushed): TB2 rise-with-enable now records cpu_nmi instead of direct need_nmi; vblank fall clears cpu_nmi; all firings funnel through the single cpu_nmi edge. Root cause per BM A/B: handler own WR-2000-enable looked like a re-enable edge, NMI fired twice per wall (1.89 NMI per wall; 600f probe walls 303 to 604, cycles 9.05M to 18.02M). NG provably dormant (REENABLE 0: WR never sets cpu_nmi, rise edge same as old direct set).
+- Gate: rebuilt NG eng from current tree (mkeng masked), unforced warp-any 2500f: K256 F264 (28 0xD/0x1), traps 0, IDENTICAL to F16/F17 stripped baseline. Snap + err.log deleted per discipline (run.log kept in rundir_gatefix2).
+- BM/FQ/JTS re-verified ALL-GREEN on fixed core with matching wasm rebuilds: BM lift PASS + game.wasm -O0 + parity ALL-GREEN (600 + 4500); FQ lift PASS + fq.wasm + FQ-a ALL-GREEN (FQ_SCRATCH dir required, no-mkdir footgun noted); JTS lift PASS + jts.wasm + JTS-a ALL-GREEN. Frontend build wasms git-ignored, no frontend commit.
+- ng.wasm rebuilt (1.14M, 120 traps, same count). No browser test (device chromedriver broken, pre-existing).
+- Pushed 2026-12-07: nes-core b66cd1f. Game repos have no new commits (sources untouched).
