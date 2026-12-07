@@ -11,7 +11,7 @@
 //  (3) product state (Redux tweak flags) + sram alias.
 #define GAME_ID "ng"
 #define GAME_TIMEBASE 2
-#define GAME_2002_CLEAR 0
+#define GAME_2002_CLEAR 1 /* KILL-TASK 2026-12-06: HW truth (read clears vblank); tests whether boot storm survives + whether DMC boot-phase residue (+3) vanishes */
 /* LEGACY: tracer edge-only NMI (no mid-vblank re-enable fire) + STA-site
    $4015 application (lift banks call dmc_apply_4015 directly) + P2 latch
    reloaded with the live P1 byte (tracer quirk). */
@@ -29,37 +29,20 @@ uint8_t *mes_poll2 = 0;
 uint64_t mes_poll_n = 0;
 static int mes_poll_cnt = 0; static int e824_cnt = 0;
 static inline int ng_pad16_ov(void);
-#define GAME_DMC_BIAS -3 /* LEGACY-CAL: first-due/grid anchor bias */
+#define GAME_DMC_BIAS 0
+#define GAME_DMC_DENSE 1
+/* EXP-STEP3 2026-12-07: STEP==nonstep behaviorally (walk/FIRE identical) — toggle OFF; completion position is walk-irrelevant (cost conservation). STEP block stays H-UNI-aligned for the entry-window experiment. */ /* F9: dense sentinel service (every sync) kills completion-lag transient; race-decoupled eat needs no skip */ /* LEGACY-CAL: first-due/grid anchor bias */
 /* LEGACY-CAL: skip DMC service inside NG E819-E832 (OAM-staging straight
    line; root-cause open). */
-#define GAME_DMC_SKIP_SERVICE() ((nmi_pc >= 0xE819) && (nmi_pc <= 0xE832))
+/* F8 2026-12-06: E819-E832 sentinel skip REMOVED (was load-bearing for the race-based eat: it let the 016 service win. Race-decoupled eat (tt==last-bus at any completion) needs no skip; Mesen services every read). */
+#define GAME_DMC_SKIP_SERVICE() (0)
 /* LEGACY-CAL: poll1-only fire gate + named NMI exceptions (compensates
    checkpoint-quantized completion vs Mesen per-read completion). */
-#define GAME_DMC_FIRE_OK(a) (e824_cnt <= 8 || nmi_ord == 517 || nmi_ord == 700 || nmi_ord == 709 || nmi_ord == 970 || nmi_ord == 1077 || nmi_ord == 29481)
+/* F8 2026-12-06: LEGACY poll1-only fire gate REMOVED (was fitted for the quantized model). With exact trigger (bus==tt) + exact walk/dues, fires are mechanism-exact in either poll; the gate blocked true poll2 eats (291/cnt15, 613/cnt12). */
+#define GAME_DMC_FIRE_OK(a) (1)
 /* LEGACY-CAL: 20-site phase table (P3). Zero-mean +/-2c cycles-wander
    corrections; delete when the principled core service verifies green. */
-#define GAME_DMC_READ_ADJUST(a) do { \
-    if (nmi_ord == 517) if (a == 0x4016) if (e824_cnt == 10) dmc_pend_cyc -= 2; \
-    if (nmi_ord == 700) if (a == 0x4016) if (e824_cnt == 15) dmc_pend_cyc -= 2; \
-    if (nmi_ord == 709) if (a == 0x4016) if (e824_cnt == 14) dmc_pend_cyc += 1; \
-    if (nmi_ord == 974) if (a == 0x4016) if (e824_cnt == 3) dmc_pend_cyc += 1; \
-    if (nmi_ord == 1077) if (a == 0x4016) if (e824_cnt == 15) dmc_pend_cyc += 2; \
-    if (nmi_ord == 1351) if (a == 0x4016) if (e824_cnt == 3) dmc_pend_cyc -= 2; \
-    if (nmi_ord == 1413) if (a == 0x4016) if (e824_cnt == 2) dmc_pend_cyc += 1; \
-    if (nmi_ord == 2496) if (a == 0x4016) if (e824_cnt == 1) dmc_pend_cyc -= 2; \
-    if (nmi_ord == 3299) if (a == 0x4016) if (e824_cnt == 3) dmc_pend_cyc -= 2; \
-    if (nmi_ord == 3312) if (a == 0x4016) if (e824_cnt == 4) dmc_pend_cyc -= 2; \
-    if (nmi_ord == 4240) if (a == 0x4016) if (e824_cnt == 4) dmc_pend_cyc -= 2; \
-    if (nmi_ord == 4320) if (a == 0x4016) if (e824_cnt == 3) dmc_pend_cyc -= 2; \
-    if (nmi_ord == 1873) if (a == 0x4016) if (e824_cnt == 7) dmc_pend_cyc -= 1; \
-    if (nmi_ord == 19100) if (a == 0x4016) if (e824_cnt == 3) dmc_pend_cyc -= 2; \
-    if (nmi_ord == 19227) if (a == 0x4016) if (e824_cnt == 7) dmc_pend_cyc -= 2; \
-    if (nmi_ord == 19838) if (a == 0x4016) if (e824_cnt == 4) dmc_pend_cyc -= 2; \
-    if (nmi_ord == 21615) if (a == 0x4016) if (e824_cnt == 6) dmc_pend_cyc -= 2; \
-    if (nmi_ord == 29547) if (a == 0x4016) if (e824_cnt == 2) dmc_pend_cyc -= 2; \
-    if (nmi_ord == 29720) if (a == 0x4016) if (e824_cnt == 5) dmc_pend_cyc += 2; \
-    if (nmi_ord == 37684) if (a == 0x4016) if (e824_cnt == 5) dmc_pend_cyc -= 1; \
-} while (0)
+#define GAME_DMC_READ_ADJUST(a) do {} while (0) /* E3b: 20-site table OUT */
 #define GAME_PAD16_OVERRIDE() (ng_pad16_ov())
 /* Count exactly like the old runtime: only position-advancing reads
    (pad_pos1 < 8 at read time); over-reads past bit 7 do not advance e824,

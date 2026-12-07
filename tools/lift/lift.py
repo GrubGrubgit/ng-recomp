@@ -168,7 +168,7 @@ _KNOWN_CYC = LOAD_OPS | STORE_OPS | RMW_OPS | IMP2 | set(['cpx', 'cpy', 'bit', '
 def cyc_pre(op, arg):
     if op in BR or op in ('jsr', 'jmp', 'rts', 'rti'):
         return []
-    if op in IMP2:
+    if op in IMP2 or op == 'nop':
         return ['cycles += 2;']
     if op in ('pha', 'php'):
         return ['cycles += 3;']
@@ -225,6 +225,26 @@ def cyc_pre(op, arg):
         assert op in LOAD_OPS, 'bad (zp),y op: ' + op
         return ['{ _cycpp = (uint16_t)(RD(0x%X) | ((uint16_t)RD((uint16_t)(((0x%X) + 1) & 0xFF)) << 8)); }' % (num, num),
                 'cycles += 5 + ((((_cycpp + Y) & 0xFF00) != (_cycpp & 0xFF00)) ? 1 : 0);']
+def _static_cyc(_lines):
+    assert len(_lines) == 1
+    return int(_lines[0].split('+=')[1].split(';')[0])
+def cyc_mask(op, arg):
+    # Non-read mask for the span this insn charges (bit i = span cycle i
+    # is a write or true-internal cycle; Mesen-verified: every MemoryRead,
+    # including dummy reads, can trigger DMC; writes cannot). None means
+    # the whole span reads, no dmc_span call needed.
+    if op in STORE_OPS:
+        return 1 << (_static_cyc(cyc_pre(op, arg)) - 1)
+    if op in RMW_OPS and arg.strip() != 'a':
+        _n = _static_cyc(cyc_pre(op, arg))
+        return (1 << (_n - 1)) | (1 << (_n - 2))
+    if op in ('pha', 'php'):
+        return 4
+    # pla/plp: fetch + DummyRead + DummyRead + pull-read = all reads
+    # (SetSP folds, no cycle); rts/rti: same, all reads -> None.
+    if op == 'jsr':
+        return 48
+    return None
     raise AssertionError('bad mode: ' + op + ' ' + arg)
 def op_len(op, arg):
     a = (arg or '').strip()
@@ -734,7 +754,7 @@ for raw in lines:
             out.append('sync_dots(); dmc_poll();')
             out.append('cycles += 3; sync_dots();')
             out.append('dmc_apply_4015(X);')
-            out.append('cycles += 1; sync_dots();')
+            out.append('dmc_span(1); cycles += 1; sync_dots();')
             _skip_cls = True
         else:
             out.append(wr_of(arg, 'X'))
@@ -743,7 +763,7 @@ for raw in lines:
             out.append('sync_dots(); dmc_poll();')
             out.append('cycles += 3; sync_dots();')
             out.append('dmc_apply_4015(Y);')
-            out.append('cycles += 1; sync_dots();')
+            out.append('dmc_span(1); cycles += 1; sync_dots();')
             _skip_cls = True
         else:
             out.append(wr_of(arg, 'Y'))
@@ -752,7 +772,7 @@ for raw in lines:
             out.append('sync_dots(); dmc_poll();')
             out.append('cycles += 3; sync_dots();')
             out.append('dmc_apply_4015(A);')
-            out.append('cycles += 1; sync_dots();')
+            out.append('dmc_span(1); cycles += 1; sync_dots();')
             _skip_cls = True
         else:
             out.append(wr_of(arg, 'A'))
@@ -841,7 +861,7 @@ for raw in lines:
             assert _dkey in dtab, 'dtab site without targets: %04X' % cur_addr
             _dtag, _dtgts = dtab[_dkey]
             out.append('nmi_poll("%s");' % _caller)
-            out.append('cycles += 6;')
+            out.append('dmc_span(48); cycles += 6;')
             if _dtag == 'D382':
                 out.append('{ uint8_t _i = RD(0x073D);')
             else:
@@ -860,7 +880,7 @@ for raw in lines:
             _dtab_gap_words = []
             cur_addr += 3
             continue
-        _jsrcyc = 'cycles += 9; /* SLOT-JSR: JSR6+JMP3 */' if (_a0 is not None and _a0 in slots and _xr is not None) else 'cycles += 6;'
+        _jsrcyc = 'dmc_span(48); cycles += 9; /* SLOT-JSR: JSR6+JMP3 */' if (_a0 is not None and _a0 in slots and _xr is not None) else 'dmc_span(48); cycles += 6;'
         # HW: 6502 JSR pushes PCH then PCL of (PC+2). Wrap-safe two pushes.
         try:
             _ret = (cur_addr + 2) & 0xFFFF if cur_addr is not None else None
@@ -1014,8 +1034,24 @@ for raw in lines:
                 out.append('nmi_pc = 0x%04X;' % _npc_succ)
         out.append('nmi_poll("%s_%s");' % (bank, cur))
     else:
+        _oam_first = False
+        if op in STORE_OPS and not _skip_cls:
+            try:
+                _mm = mem_mode(arg)
+                if _mm[1] == 'dir' and _mm[2] is None and _mm[3] == 0x4014:
+                    _oam_first = True
+            except AssertionError:
+                pass
+        if _oam_first:
+            _spanm = cyc_mask(op, arg)
+            if _spanm is not None:
+                out.append('dmc_span(%d);' % _spanm)
+            out.extend(_cls)
         out.extend(_body)
-        out.extend([] if _skip_cls else _cls)
+        _spanm = cyc_mask(op, arg)
+        if _spanm is not None and not _skip_cls and not _oam_first:
+            out.append('dmc_span(%d);' % _spanm)
+        out.extend([] if (_skip_cls or _oam_first) else _cls)
         if cur_addr is not None:
             try:
                 _npc_succ = (cur_addr + op_len(op, arg)) & 0xFFFF
