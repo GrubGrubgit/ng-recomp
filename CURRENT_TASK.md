@@ -589,3 +589,14 @@ NEXT differential 1-2c: free-running DMC grid dues boot plus k432 independent of
 - STRIPPED nes_runtime.h: removed all fprintf/fputc + SH + STEP block + DENSE/STEP defines + last_trig; kept mechanisms + comments. eng_stripped clean, traps=0, spr0 identical, err.log 0 bytes.
 - FULL BATTERY stripped (traps=0 all): any 39100 K256; dmg 39460 K1159; pac 40700 K548 (oracle-ate proven F8). Phase-class, lives/scores same. Snaps deleted per discipline.
 - NEXT: commit nes-core + ng-recomp (no release); re-verify BM/FQ/JTS (wasms stale). Do NOT retest verified/falsified items.
+
+## 2026-12-07 F16 battery+commit+cross-green (bridge; workspace F16 authority)
+- Full battery stripped traps-0: any 39100 K256, dmg 39460 K1159, pac 40700 K548 (all phase-class, same as smoke; snaps deleted per discipline).
+- Committed locally (no push/release): nes-core f0a6230 (stripped), ng-recomp 52d6cb8 (masks/wrapper/harness/banks).
+- BM/FQ/JTS ALL-GREEN on stripped core with rebuilt wasms: BM parity (600+4500), FQ-a (FQ_SCRATCH), JTS-a (JTS_SCRATCH). ng.wasm rebuilt (120 traps). Frontend/build ignored (no commit). Kill-task 1 CLOSED (DMC principled, TEMP stripped).
+
+## 2026-12-07 F17 all kill-tasks closed (bridge; workspace F17 authority)
+- Core TB2 re-enable fix (nes-core 23c4422): TB2 sync consumed cpu_nmi never; added flat-style edge promotion (dormant for NG/REENABLE-0; NG 2500f warp-any still K256, traps 0).
+- TIMEBASE->2 committed: recomp 5ff4601 (BM parity ALL-GREEN 600+4500; vs-TB0 fixed HW-real odd/even phase offset from frame 2, healthy), fq-recomp baea657 (FQ-a ALL-GREEN, ram bit-exact), jts-recomp b274504 (JTS-a ALL-GREEN, ram bit-exact). Lift tests PASS all; wasms rebuilt (-O0/1.2M/1.6M).
+- NG unification (35b8464): STROBE_LATCH2 1->0, SRAM_GATE 0->1; full battery IDENTICAL (any K256 / dmg K1159 / pac K548, traps 0; no 4017 reads / no 6xxx accesses in banks). 2002_CLEAR=1 was already in tree (F3). ng.wasm rebuilt (120 traps).
+- All 4 games TB2 + CLEAR1; no push, no release. Workspace scratch/CURRENT_TASK.md F17 is the detailed record.
