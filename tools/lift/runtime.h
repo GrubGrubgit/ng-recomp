@@ -17,8 +17,8 @@
    reloaded with the live P1 byte (tracer quirk). */
 #define GAME_2000_REENABLE 0
 #define GAME_4015_WR_APPLY 0
-#define GAME_STROBE_LATCH2 1
-#define GAME_SRAM_GATE 0
+#define GAME_STROBE_LATCH2 0
+#define GAME_SRAM_GATE 1
 #include <stdint.h>
 /* ---- (1) harness state ---- */
 uint8_t *tas_pads = 0;
