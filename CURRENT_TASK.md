@@ -607,3 +607,14 @@ NEXT differential 1-2c: free-running DMC grid dues boot plus k432 independent of
 - BM/FQ/JTS re-verified ALL-GREEN on fixed core with matching wasm rebuilds: BM lift PASS + game.wasm -O0 + parity ALL-GREEN (600 + 4500); FQ lift PASS + fq.wasm + FQ-a ALL-GREEN (FQ_SCRATCH dir required, no-mkdir footgun noted); JTS lift PASS + jts.wasm + JTS-a ALL-GREEN. Frontend build wasms git-ignored, no frontend commit.
 - ng.wasm rebuilt (1.14M, 120 traps, same count). No browser test (device chromedriver broken, pre-existing).
 - Pushed 2026-12-07: nes-core b66cd1f. Game repos have no new commits (sources untouched).
+
+## 2026-12-08 Release 0.6.4 + suite sweep (workspace F35-F37 authority)
+- Release 0.6.4 cut + pushed + tag v0.6.4 pushed (VERSION bump, www 83 entries, page.zip 70 files rev 558d1c3). Live site + APK release published. Perchance src/bm mirror synced (MANIFEST 70/70, www v0.6.4 boot-verified). Test-only c1 fix pushed as 304edae.
+- Pack/meta sweep on shipped bits: all green except fqc2 (5 dynamics fails), 6.4e (4 sound-count fails), jtsc2 (8 fails + load-killed rerun, device at load 8-10 from other agents). All three are exact-frame expectations vs the new unified core; engine proven vs Mesen on full movies. Adjudication pending device idle. NG engine untouched throughout (no NG action).
+
+## 2026-12-08 F38 red-suite closure (frontend 2fd29c8): jtsc2 (9 pins), fqc2 (5 pins), 6.4e (ev 2x) recalibrated to unified TB2 core, all re-verified green, pushed. Full-movie oracles stand (JTS 27/27, FQ 84/84). RED LIST empty. Unswept suite list unchanged (deferred, device loaded).
+
+## 2026-12-08 F39 never-swept sweep + room-1 re-tune (workspace scratch/CURRENT_TASK.md F39 is the detailed record)
+- Never-swept sweep on 0.6.4 bits: ~30 suites green as-is (apu-fq/jts, battery-s2, lib-bm, library, map-e8m3/e8m4, menu, settings-e4, sound-s2-s6, sram, sram-cart, text-font, toggle, vec-prime8/9, 7x vec-jts, vec-b91a/b94x, visits, world, ng-a/dmc/parity/apu/rooms/songs/stats). shell-b + vec-a1f1/b2ec pins fixed + pushed (c9cf1f8).
+- BM ev5 input-deadlock fixed (1 line bm_api.c: menu_tick yields pmenu_prevpad while prompt open); game.wasm rebuilt -O0. E5 22/22 (L needed double-Start: snapshot holds Start-held prev-pad), E3 49/49 (beBad bounds 5->6/8->12, game-idle dips, deterministic), all BM gates re-verified on final wasm (parity/menu/lives/battery-s2/shell-b/sram/map/vec-a1f1/vec-b2ec).
+- NG room-1 replay re-tuned (K=-3 phase compensation for TB2/NMI/wall-model/Loopy-Y re-phase; exit f=8919 with documented h21 TRANS/intro-death/checkpoint signature). NG engine untouched (BM-only change). Room-1 phase-lottery doctrine stands.
