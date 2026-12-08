@@ -254,3 +254,34 @@ walls (room 0 full + room-1 entry), traps=0. Counts below are that run.
 - Result: any% 39085f + dmg 39438f + pac 40681f ALL zero masked divergence vs Mesen oracle, traps=0, diagnostics stripped (runtime.h zero fprintf).
 - Principled fix (OPEN): probes compensate ~1-2c state-dependent DMC-phase wander (G0/G1 experiments 2026-12-06: removing probes forks K518; flipping halt parity moves first fork 518->488, so no global constant works). Needs: port Mesen CPU.cpp ProcessPendingDma exact halt/getCycle + per-cycle servicing in the lift (service every 1c step, today only RD/WR/nmi_poll checkpoints) + cycle-charge micro-audit (NMI entry->poll1 +9c vs Mesen systematic, main-gap -12c cancels; 0.2c/NMI wander source unidentified). Until then the TEMP model stands, fully labeled, and must NOT ship as the fix.
 - P3 PHASECAL (2026-12-06, verified 3/3 full-green, ported to tools/lift/runtime.h): Mesen source confirms the mechanism (CPU.cpp ProcessPendingDma at every MemoryRead incl. opcode fetches; MemoryManager::Read ignores op-type so the hijack dummy DOES clock 016 once; skipDummyReads exempts only alignment dummies; fetch completes on even _cycleCount after halt+dummy; MemoryWrite never processes DMA). Therefore a Mesen skip happens iff the FIRST read after a due is a 016 read; our margin==5 with phase -3 is rc-grid==2, i.e. the first-read window - the tuned model was already mechanism-faithful, probes only correct +/-2c cycles-wander. Falsifications: P1 unconditional-hijack forks any2500 at K177 (our pend stale 3c: Mesen served at an unmodeled opcode fetch); P1b (G0 + complete-only-at-RD) == G0 K518, so WR-completion is neutral. P3 converts the 20 global cycles-shifts into DMC-phase-local dmc_pend_cyc counter-shifts (same skip decisions, zero downstream timing disturbance, auto-wipe at next grid rephase): any% 39100 (K3459 text), dmg 39460 (K18584+K2000), pac 40700 (K18789), all masked 0, traps 0 - battery-identical to tuned. Markers relabeled TEMP->PHASECAL (phase-calibration table, tape-specific). Remaining principled work: root-cause the cycles wander itself (NMI +9c / main -12c systematics, 0.2c/NMI random walk) so the table shrinks; per-cycle servicing still open.
+
+### D10. Boot/title palette tables (bank 0, decoded 2026-12-09)
+
+- Bank0 file 0x3000: 12 rows x 12B (bg pool); file 0x3100: 5 rows x 12B
+  (sp pool). FF-delimited blocks (144B = 12x12, 60B = 5x12); every byte
+  <0x40 on stock ROM (verified programmatically).
+- Row format: 4 triples = subpalette colors 1-3; the driver inserts $0F
+  at subpalette index 0 when expanding to 16B in a RAM buffer, then
+  uploads 32B to PPU $3F00 (a `20 00 3f` len/lo/hi upload command was
+  seen staged in RAM $3A0 during the title fade).
+- PROVEN live (wasm PPU dumps at title): bg row0 =
+  25300f001032172636151030, sp row0 = 0722351626300f37170f2636
+  (exact 12B in-ROM match after stripping driver-filled index 0).
+  Title fade runs ~f680-1000 (fade-out to black at f900, then
+  subpalette-by-subpalette fade-in; fade state in RAM 0x0F counter,
+  0x2E countdown, 0xBF brightness, buffers $3A0+).
+- Gameplay palettes do NOT match any of these 17 rows (31 distinct live
+  states over ng_play1 K=12000, incl. palette animation): they come
+  from per-area streams elsewhere (OPEN). Other rows = other
+  non-gameplay screens (intro/ending/game-over family), triggers OPEN.
+- Related mechanisms (same upload family, not palette tables): bank6
+  $8061 indexed 8B-record uploader (stream byte -> 8B record at
+  ($02)-base, mid-record PPU-hi bump via $81B5; ($00) stream +
+  ($02) table calling convention, bases staged via RAM); bank4/6 PPU
+  command streams (e.g. `20 00 20 ...` nametable runs; JTS-style
+  inline addr/len/data). JTS bank-1 file 0x3321 is NOT a palette
+  table (5-byte sprite-placement records read by bank6 LB2DB loop) -
+  do NOT build a JTS title-palette tab on it.
+- Pack shape: ngpal.js (parse/serialize/<0x40 rule) + ngeditor "pal"
+  tab, bank-0 in-place patches, editorVersion nge4. The 9B block
+  @0x3200 is not part of this table (shape unknown, not edited).
